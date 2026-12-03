@@ -48,11 +48,18 @@ const defaultProfile: Profile = {
   },
 }
 
+export interface ProfileSaveResult {
+  ok: boolean
+  /** The server's explanation when ok is false; safe to show to the admin. */
+  error?: string
+}
+
 interface ProfileContextType {
   profile: Profile
-  // Resolves to false when the change could not be published to storage, so
-  // callers never confirm a save that did not reach the live portfolio.
-  updateProfile: (profile: Partial<Profile>) => Promise<boolean>
+  // Resolves with ok: false and the underlying reason when the change could not
+  // be published to storage, so callers never confirm a save that did not
+  // reach the live portfolio and never hide why it failed.
+  updateProfile: (profile: Partial<Profile>) => Promise<ProfileSaveResult>
   isLoading: boolean
 }
 
@@ -162,19 +169,22 @@ export function ProfileProvider({
     }
   }, [profile, isLoading])
 
-  const updateProfile = async (updates: Partial<Profile>): Promise<boolean> => {
+  const updateProfile = async (updates: Partial<Profile>): Promise<ProfileSaveResult> => {
     let updated: Profile | null = null
     setProfile((prev) => {
       updated = { ...prev, ...updates }
       return updated
     })
-    if (!updated) return false
+    if (!updated) return { ok: false, error: 'The profile could not be prepared for saving.' }
     try {
       await persistPortfolioData('profile', updated)
-      return true
+      return { ok: true }
     } catch (error) {
-      console.error('Failed to save profile:', error)
-      return false
+      // Returning only `false` discarded the server's explanation, which is
+      // the one piece of information that makes the failure actionable.
+      const message = error instanceof Error ? error.message : String(error)
+      console.error('Failed to save profile:', message)
+      return { ok: false, error: message }
     }
   }
 

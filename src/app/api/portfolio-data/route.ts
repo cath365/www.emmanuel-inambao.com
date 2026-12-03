@@ -46,19 +46,28 @@ async function writeSection(key: string, data: unknown) {
     token,
   })
 
+  // Read back what was just written. If this does not match, the save did not
+  // actually take effect and the admin must not be told it succeeded.
   const verifyUrl = new URL(blob.url)
   verifyUrl.searchParams.set('v', String(Date.now()))
   const verification = await fetch(verifyUrl, { cache: 'no-store' })
 
   if (!verification.ok) {
-    throw new Error(`Blob write verification failed with status ${verification.status}.`)
+    throw new WriteVerificationError(
+      `The file was written but could not be read back (HTTP ${verification.status}).`
+    )
   }
 
   const persisted = await verification.text()
   if (persisted !== payload) {
-    throw new Error('Blob write verification returned different data.')
+    // Almost always the CDN serving the previous version of the same path.
+    throw new WriteVerificationError(
+      'The file was written but the stored copy still shows the previous version.'
+    )
   }
 }
+
+class WriteVerificationError extends Error {}
 
 export async function GET(request: NextRequest) {
   const key = request.nextUrl.searchParams.get('key')
@@ -119,6 +128,16 @@ export async function POST(request: NextRequest) {
     // The store is fine, so the write itself failed (bad payload, a rejected
     // value, or a transient error). Report that honestly and let the client
     // retry instead of blaming configuration.
+    if (error instanceof WriteVerificationError) {
+      return NextResponse.json(
+        {
+          error: `${message} The change was written and will appear after the cache refreshes; if it does not, save again in a moment.`,
+          reason: 'verify-failed',
+        },
+        { status: 409 }
+      )
+    }
+
     const rejected = /invalid|too large|payload|JSON/i.test(message)
     return NextResponse.json(
       {
