@@ -92,6 +92,7 @@ export default async function BlogPostPage({ params }: { params: Params }) {
                   year: 'numeric',
                   month: 'long',
                   day: 'numeric',
+                  timeZone: 'UTC',
                 })}
               </span>
             )}

@@ -3,7 +3,9 @@ import BlogList from './BlogList'
 import { blogPosts as blogPostsSource } from '@/lib/blog-posts'
 
 export const metadata: Metadata = {
-  title: 'Blog | Emmanuel Inambao',
+  // The root layout template appends "| Emmanuel Inambao"; including it here
+  // produced "Blog | Emmanuel Inambao | Emmanuel Inambao".
+  title: 'Blog',
   description:
     'Technical articles, tutorials, and insights on embedded systems, IoT, robotics, and engineering solutions by Emmanuel Inambao.',
   openGraph: {

@@ -857,3 +857,43 @@ test('a failing publish reports the verified storage reason when the store is br
   assert.equal(body.reason, 'store-not-found')
   assert.match(body.error, /no longer exists/)
 })
+
+test('blog dates render as the stored calendar day, not shifted by timezone', () => {
+  // A bare YYYY-MM-DD parses as UTC midnight. Formatting it without pinning a
+  // timezone renders the previous day for anyone behind UTC, which is how a
+  // 2026-03-09 post displayed as "March 8".
+  const source = fs.readFileSync('src/app/blog/BlogList.tsx', 'utf8')
+  assert.match(source, /timeZone: 'UTC'/, 'blog list must pin a timezone when formatting dates')
+
+  const detail = fs.readFileSync('src/app/blog/[slug]/page.tsx', 'utf8')
+  assert.match(detail, /timeZone: 'UTC'/, 'post detail must pin a timezone when formatting dates')
+
+  // And the rendered value must equal the stored date.
+  const shown = new Date('2026-03-09').toLocaleDateString('en-US', {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    timeZone: 'UTC',
+  })
+  assert.equal(shown, 'March 9, 2026')
+})
+
+test('page titles are not duplicated by the root layout template', () => {
+  const layout = fs.readFileSync('src/app/layout.tsx', 'utf8')
+  assert.match(
+    layout,
+    /template: '%s \| Emmanuel Inambao'/,
+    'layout is expected to append the site name'
+  )
+
+  // Only the page-level `title` is templated. OpenGraph titles are emitted
+  // verbatim, so they legitimately carry the suffix.
+  const offenders = []
+  for (const file of ['src/app/blog/page.tsx', 'src/app/blog/[slug]/page.tsx']) {
+    const source = fs.readFileSync(file, 'utf8')
+    const pageTitle = source.match(/^\s{2}title: '([^']*)'/m)
+    if (pageTitle && pageTitle[1].includes('| Emmanuel Inambao'))
+      offenders.push(`${file}: ${pageTitle[1]}`)
+  }
+  assert.deepEqual(offenders, [], 'these page titles would render the site name twice')
+})
