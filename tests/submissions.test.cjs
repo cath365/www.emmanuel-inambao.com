@@ -560,3 +560,43 @@ test('Blob storage is skipped (not failed) when no public token is configured', 
   })
   assert.equal(await storeImageInBlob(pngFile(), 'profile'), null)
 })
+
+test('upload status reports a missing media store as none with actionable advice', async () => {
+  const api = load('src/app/api/upload/status/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+  })
+  const result = await (await api.GET()).json()
+  assert.equal(result.images, 'none')
+  assert.equal(result.videoAudioDocuments, 'none')
+  assert.match(result.advice, /public Vercel Blob store/i)
+})
+
+test('upload status reports Blob for images and Cloudinary for video once configured', async () => {
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'blob-token'
+  process.env.CLOUDINARY_CLOUD_NAME = 'demo'
+  process.env.CLOUDINARY_API_KEY = 'key'
+  process.env.CLOUDINARY_API_SECRET = 'secret'
+  const api = load('src/app/api/upload/status/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+  })
+  const result = await (await api.GET()).json()
+  assert.equal(result.images, 'vercel-blob')
+  assert.equal(result.videoAudioDocuments, 'cloudinary')
+  assert.equal(result.portfolioPublishing, 'configured')
+})
+
+test('upload status never leaks credentials to the browser', async () => {
+  process.env.CLOUDINARY_API_SECRET = 'super-secret-value'
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'vercel_blob_rw_secret'
+  const api = load('src/app/api/upload/status/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+  })
+  const body = await (await api.GET()).text()
+  assert.doesNotMatch(body, /super-secret-value/)
+  assert.doesNotMatch(body, /vercel_blob_rw_secret/)
+})
+
+test('upload status requires authentication', async () => {
+  const api = load('src/app/api/upload/status/route.ts', { '@/lib/auth-helpers': noAuth })
+  assert.equal((await api.GET()).status, 401)
+})

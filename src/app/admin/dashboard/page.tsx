@@ -5,12 +5,43 @@ import IntegrationStatus from '@/components/admin/IntegrationStatus'
 import { useState, useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { motion, AnimatePresence } from 'framer-motion'
-import { 
-  Plus, Edit2, Trash2, LogOut, Save, X, Cpu,
-  FolderOpen, ExternalLink, Github, Image as ImageIcon,
-  User, Upload, Camera, Check, AlertCircle, Briefcase,
-  Quote, Award, Settings, Video, FileText, GalleryHorizontal,
-  Globe, Smartphone, Play, Bell, Mail, MessageCircle, Clock, Calendar, BarChart2, Monitor, RefreshCw, Sparkles, GraduationCap
+import {
+  Plus,
+  Edit2,
+  Trash2,
+  LogOut,
+  Save,
+  X,
+  Cpu,
+  FolderOpen,
+  ExternalLink,
+  Github,
+  Image as ImageIcon,
+  User,
+  Upload,
+  Camera,
+  Check,
+  AlertCircle,
+  Briefcase,
+  Quote,
+  Award,
+  Settings,
+  Video,
+  FileText,
+  GalleryHorizontal,
+  Globe,
+  Smartphone,
+  Play,
+  Bell,
+  Mail,
+  MessageCircle,
+  Clock,
+  Calendar,
+  BarChart2,
+  Monitor,
+  RefreshCw,
+  Sparkles,
+  GraduationCap,
 } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
 import { useProjects, Project } from '@/lib/projects'
@@ -32,19 +63,38 @@ import CaseStudyManager from '@/components/admin/CaseStudyManager'
 import MarketPricingManager from '@/components/admin/MarketPricingManager'
 import InstitutionalProgramsEditor from '@/components/admin/InstitutionalProgramsEditor'
 
-type TabType = 'projects' | 'caseStudies' | 'marketPricing' | 'profile' | 'experience' | 'institutionalPrograms' | 'testimonials' | 'certifications' | 'services' | 'skills' | 'media' | 'resources' | 'gallery' | 'leads' | 'bookings' | 'analytics'
+type TabType =
+  | 'projects'
+  | 'caseStudies'
+  | 'marketPricing'
+  | 'profile'
+  | 'experience'
+  | 'institutionalPrograms'
+  | 'testimonials'
+  | 'certifications'
+  | 'services'
+  | 'skills'
+  | 'media'
+  | 'resources'
+  | 'gallery'
+  | 'leads'
+  | 'bookings'
+  | 'analytics'
 
 export default function AdminDashboard() {
   const router = useRouter()
   const { user, logout, isAuthenticated, isLoading: authLoading } = useAuth()
   const { projects, addProject, updateProject, deleteProject } = useProjects()
   const { profile, updateProfile } = useProfile()
-  
+
   const [activeTab, setActiveTab] = useState<TabType>('projects')
   const [editingProject, setEditingProject] = useState<Project | null>(null)
   const [isCreating, setIsCreating] = useState(false)
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null)
-  const [notification, setNotification] = useState<{ type: 'success' | 'error'; message: string } | null>(null)
+  const [notification, setNotification] = useState<{
+    type: 'success' | 'error'
+    message: string
+  } | null>(null)
   const [newLeadsCount, setNewLeadsCount] = useState(0)
   const [pendingBookingsCount, setPendingBookingsCount] = useState(0)
   const [todayVisitsCount, setTodayVisitsCount] = useState(0)
@@ -106,7 +156,10 @@ export default function AdminDashboard() {
     } catch {
       setQuoteAlertsEnabled(true)
       localStorage.setItem('admin-quote-alerts', 'enabled')
-      setNotification({ type: 'success', message: 'Quotation badge alerts enabled. Email remains active.' })
+      setNotification({
+        type: 'success',
+        message: 'Quotation badge alerts enabled. Email remains active.',
+      })
     }
   }
 
@@ -134,8 +187,8 @@ export default function AdminDashboard() {
 
         setNewLeadsCount(newLeads.length)
 
-        const incomingQuotes = newQuotes.filter((lead: { id: string }) =>
-          !knownNewQuoteIdsRef.current.has(lead.id)
+        const incomingQuotes = newQuotes.filter(
+          (lead: { id: string }) => !knownNewQuoteIdsRef.current.has(lead.id)
         )
 
         if (liveBadgesInitializedRef.current && incomingQuotes.length > 0) {
@@ -163,23 +216,25 @@ export default function AdminDashboard() {
           }
         }
 
-        knownNewQuoteIdsRef.current = new Set(
-          newQuotes.map((lead: { id: string }) => lead.id)
-        )
+        knownNewQuoteIdsRef.current = new Set(newQuotes.map((lead: { id: string }) => lead.id))
         liveBadgesInitializedRef.current = true
       }
 
       if (bookingsRes.ok) {
         const bookingData = await bookingsRes.json()
         const bookings = Array.isArray(bookingData.bookings) ? bookingData.bookings : []
-        setPendingBookingsCount(bookings.filter((b: { status: string }) => b.status === 'pending').length)
+        setPendingBookingsCount(
+          bookings.filter((b: { status: string }) => b.status === 'pending').length
+        )
       }
 
       if (analyticsRes.ok) {
         const analyticsData = await analyticsRes.json()
         const visits = Array.isArray(analyticsData.visits) ? analyticsData.visits : []
         const today = new Date().toISOString().split('T')[0]
-        setTodayVisitsCount(visits.filter((v: { timestamp: string }) => String(v.timestamp).startsWith(today)).length)
+        setTodayVisitsCount(
+          visits.filter((v: { timestamp: string }) => String(v.timestamp).startsWith(today)).length
+        )
       }
     } catch {
       // Keep existing badge counts on transient network errors.
@@ -190,7 +245,9 @@ export default function AdminDashboard() {
     let resetTimer: ReturnType<typeof setTimeout> | undefined
 
     const handleSaveState = (event: Event) => {
-      const detail = (event as CustomEvent<{ key: string; state: 'saving' | 'saved' | 'error'; message?: string }>).detail
+      const detail = (
+        event as CustomEvent<{ key: string; state: 'saving' | 'saved' | 'error'; message?: string }>
+      ).detail
       if (!detail) return
 
       if (resetTimer) clearTimeout(resetTimer)
@@ -255,8 +312,8 @@ export default function AdminDashboard() {
 
   if (authLoading) {
     return (
-      <div className="min-h-screen bg-dark-950 flex items-center justify-center">
-        <div className="animate-spin w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full" />
+      <div className="flex min-h-screen items-center justify-center bg-dark-950">
+        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
       </div>
     )
   }
@@ -273,18 +330,26 @@ export default function AdminDashboard() {
   const handleSaveProject = (project: Project) => {
     if (isCreating) {
       const created = addProject(project)
-      setNotification({ type: 'success', message: 'Project created. Writing its case study in the background…' })
+      setNotification({
+        type: 'success',
+        message: 'Project created. Writing its case study in the background…',
+      })
       autoPublishCaseStudy(created)
-        .then(({ source }) => setNotification({
-          type: 'success',
-          message: source === 'groq'
-            ? `Case study for "${created.title}" written by AI and published.`
-            : `Case study for "${created.title}" published from your project details (AI was busy). You can regenerate it in Case Studies.`,
-        }))
-        .catch(error => setNotification({
-          type: 'error',
-          message: `Project saved, but its case study could not be published: ${error instanceof Error ? error.message : 'unknown error'}. Generate it from Case Studies.`,
-        }))
+        .then(({ source }) =>
+          setNotification({
+            type: 'success',
+            message:
+              source === 'groq'
+                ? `Case study for "${created.title}" written by AI and published.`
+                : `Case study for "${created.title}" published from your project details (AI was busy). You can regenerate it in Case Studies.`,
+          })
+        )
+        .catch((error) =>
+          setNotification({
+            type: 'error',
+            message: `Project saved, but its case study could not be published: ${error instanceof Error ? error.message : 'unknown error'}. Generate it from Case Studies.`,
+          })
+        )
     } else {
       updateProject(project.id, project)
       setNotification({ type: 'success', message: 'Project updated successfully!' })
@@ -316,7 +381,7 @@ export default function AdminDashboard() {
       playStoreUrl: '',
       websiteUrl: '',
       docsUrl: '',
-      videoUrl: ''
+      videoUrl: '',
     }
     setEditingProject(newProject)
     setIsCreating(true)
@@ -331,14 +396,14 @@ export default function AdminDashboard() {
             initial={{ opacity: 0, y: -50 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -50 }}
-            className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg ${
+            className={`fixed right-4 top-4 z-50 flex items-center gap-2 rounded-lg px-4 py-3 shadow-lg ${
               notification.type === 'success' ? 'bg-green-600' : 'bg-red-600'
             } text-white`}
           >
             {notification.type === 'success' ? (
-              <Check className="w-5 h-5" />
+              <Check className="h-5 w-5" />
             ) : (
-              <AlertCircle className="w-5 h-5" />
+              <AlertCircle className="h-5 w-5" />
             )}
             {notification.message}
           </motion.div>
@@ -346,14 +411,14 @@ export default function AdminDashboard() {
       </AnimatePresence>
 
       {/* Header */}
-      <header className="bg-dark-900 border-b border-dark-700">
+      <header className="border-b border-dark-700 bg-dark-900">
         <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between h-16">
-            <Link href="/" className="flex items-center gap-2 text-white font-bold text-lg">
-              <Cpu className="w-6 h-6 text-primary-500" />
+          <div className="flex h-16 items-center justify-between">
+            <Link href="/" className="flex items-center gap-2 text-lg font-bold text-white">
+              <Cpu className="h-6 w-6 text-primary-500" />
               Admin Dashboard
             </Link>
-            
+
             <div className="flex items-center gap-3 sm:gap-4">
               <div
                 className={`hidden items-center gap-2 rounded-full border px-3 py-1.5 text-xs font-medium sm:flex ${
@@ -396,19 +461,17 @@ export default function AdminDashboard() {
                 }`}
                 title="Enable sound and browser alerts for new quotations"
               >
-                <Bell className="w-4 h-4" />
+                <Bell className="h-4 w-4" />
                 <span className="hidden lg:inline">
                   {quoteAlertsEnabled ? 'Quote alerts on' : 'Enable quote alerts'}
                 </span>
               </button>
-              <span className="text-dark-400 text-sm hidden xl:block">
-                Welcome, {user?.email}
-              </span>
+              <span className="hidden text-sm text-dark-400 xl:block">Welcome, {user?.email}</span>
               <button
                 onClick={handleLogout}
-                className="flex items-center gap-2 text-dark-400 hover:text-white transition-colors"
+                className="flex items-center gap-2 text-dark-400 transition-colors hover:text-white"
               >
-                <LogOut className="w-5 h-5" />
+                <LogOut className="h-5 w-5" />
                 <span className="hidden sm:block">Logout</span>
               </button>
             </div>
@@ -417,196 +480,196 @@ export default function AdminDashboard() {
       </header>
 
       {/* Tabs */}
-      <div className="bg-dark-900/50 border-b border-dark-700">
+      <div className="border-b border-dark-700 bg-dark-900/50">
         <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
           <div className="flex gap-1 overflow-x-auto pb-px lg:grid lg:grid-cols-5 lg:gap-2 lg:overflow-visible lg:py-3 xl:grid-cols-7 2xl:grid-cols-9">
             <button
               onClick={() => setActiveTab('projects')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'projects'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <FolderOpen className="w-5 h-5" />
+              <FolderOpen className="h-5 w-5" />
               Projects
             </button>
             <button
               onClick={() => setActiveTab('caseStudies')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'caseStudies'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <Sparkles className="w-5 h-5" />
+              <Sparkles className="h-5 w-5" />
               AI Case Studies
             </button>
             <button
               onClick={() => setActiveTab('marketPricing')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'marketPricing'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <BarChart2 className="w-5 h-5" />
+              <BarChart2 className="h-5 w-5" />
               Zambia Pricing
             </button>
             <button
               onClick={() => setActiveTab('profile')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'profile'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <User className="w-5 h-5" />
+              <User className="h-5 w-5" />
               Profile
             </button>
             <button
               onClick={() => setActiveTab('experience')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'experience'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <Briefcase className="w-5 h-5" />
+              <Briefcase className="h-5 w-5" />
               Experience
             </button>
             <button
               onClick={() => setActiveTab('institutionalPrograms')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'institutionalPrograms'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <GraduationCap className="w-5 h-5" />
+              <GraduationCap className="h-5 w-5" />
               Programs
             </button>
             <button
               onClick={() => setActiveTab('testimonials')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'testimonials'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <Quote className="w-5 h-5" />
+              <Quote className="h-5 w-5" />
               Testimonials
             </button>
             <button
               onClick={() => setActiveTab('certifications')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'certifications'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <Award className="w-5 h-5" />
+              <Award className="h-5 w-5" />
               Certifications
             </button>
             <button
               onClick={() => setActiveTab('services')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'services'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <Settings className="w-5 h-5" />
+              <Settings className="h-5 w-5" />
               Services
             </button>
             <button
               onClick={() => setActiveTab('media')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'media'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <Video className="w-5 h-5" />
+              <Video className="h-5 w-5" />
               Media
             </button>
             <button
               onClick={() => setActiveTab('skills')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'skills'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <Cpu className="w-5 h-5" />
+              <Cpu className="h-5 w-5" />
               Skills
             </button>
             <button
               onClick={() => setActiveTab('resources')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'resources'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <FileText className="w-5 h-5" />
+              <FileText className="h-5 w-5" />
               Resources
             </button>
             <button
               onClick={() => setActiveTab('gallery')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'gallery'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <GalleryHorizontal className="w-5 h-5" />
+              <GalleryHorizontal className="h-5 w-5" />
               Gallery
             </button>
             <button
               onClick={() => setActiveTab('leads')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'leads'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <Bell className="w-5 h-5" />
+              <Bell className="h-5 w-5" />
               Leads
               {newLeadsCount > 0 && (
-                <span className="inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-red-500 text-white text-xs px-1.5">
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1.5 text-xs text-white">
                   {formatBadge(newLeadsCount)}
                 </span>
               )}
             </button>
             <button
               onClick={() => setActiveTab('bookings')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'bookings'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <Calendar className="w-5 h-5" />
+              <Calendar className="h-5 w-5" />
               Bookings
               {pendingBookingsCount > 0 && (
-                <span className="inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-yellow-500 text-dark-950 text-xs px-1.5">
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-yellow-500 px-1.5 text-xs text-dark-950">
                   {formatBadge(pendingBookingsCount)}
                 </span>
               )}
             </button>
             <button
               onClick={() => setActiveTab('analytics')}
-              className={`flex min-h-11 items-center justify-center gap-2 px-3 py-3 text-sm font-medium transition-colors border-b-2 -mb-px whitespace-nowrap lg:rounded-lg lg:border lg:-mb-0 ${
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'analytics'
-                  ? 'text-primary-400 border-primary-500 lg:bg-primary-500/10'
-                  : 'text-dark-400 border-transparent hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
               }`}
             >
-              <BarChart2 className="w-5 h-5" />
+              <BarChart2 className="h-5 w-5" />
               Analytics
               {todayVisitsCount > 0 && (
-                <span className="inline-flex min-w-5 h-5 items-center justify-center rounded-full bg-blue-500 text-white text-xs px-1.5">
+                <span className="inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-blue-500 px-1.5 text-xs text-white">
                   {formatBadge(todayVisitsCount)}
                 </span>
               )}
@@ -616,7 +679,7 @@ export default function AdminDashboard() {
       </div>
 
       {/* Main content */}
-      <main className="mx-auto w-full max-w-[1600px] min-w-0 px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
+      <main className="mx-auto w-full min-w-0 max-w-[1600px] px-4 py-6 sm:px-6 sm:py-8 lg:px-8">
         <IntegrationStatus />
         <AnimatePresence mode="wait">
           {activeTab === 'projects' ? (
@@ -627,20 +690,17 @@ export default function AdminDashboard() {
               exit={{ opacity: 0, x: 20 }}
             >
               {/* Projects Tab */}
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+              <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
                 <div>
-                  <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-                    <FolderOpen className="w-6 h-6 text-primary-500" />
+                  <h1 className="flex items-center gap-2 text-2xl font-bold text-white">
+                    <FolderOpen className="h-6 w-6 text-primary-500" />
                     Manage Projects
                   </h1>
-                  <p className="text-dark-400 mt-1">Add, edit, or remove portfolio projects</p>
+                  <p className="mt-1 text-dark-400">Add, edit, or remove portfolio projects</p>
                 </div>
-                
-                <button
-                  onClick={handleCreateNew}
-                  className="btn-primary flex items-center gap-2"
-                >
-                  <Plus className="w-5 h-5" />
+
+                <button onClick={handleCreateNew} className="btn-primary flex items-center gap-2">
+                  <Plus className="h-5 w-5" />
                   Add Project
                 </button>
               </div>
@@ -654,11 +714,11 @@ export default function AdminDashboard() {
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
                       exit={{ opacity: 0, y: -10 }}
-                      className="bg-dark-800/50 border border-dark-700 rounded-xl p-6"
+                      className="rounded-xl border border-dark-700 bg-dark-800/50 p-6"
                     >
-                      <div className="flex flex-col lg:flex-row gap-6">
+                      <div className="flex flex-col gap-6 lg:flex-row">
                         {/* Project image */}
-                        <div className="lg:w-48 h-32 bg-dark-700 rounded-lg overflow-hidden flex-shrink-0 relative">
+                        <div className="relative h-32 flex-shrink-0 overflow-hidden rounded-lg bg-dark-700 lg:w-48">
                           {project.image && project.image !== '/images/projects/default.jpg' ? (
                             <Image
                               src={project.image}
@@ -667,79 +727,79 @@ export default function AdminDashboard() {
                               className="object-cover"
                             />
                           ) : (
-                            <div className="w-full h-full flex items-center justify-center text-dark-500">
-                              <ImageIcon className="w-8 h-8" />
+                            <div className="flex h-full w-full items-center justify-center text-dark-500">
+                              <ImageIcon className="h-8 w-8" />
                             </div>
                           )}
                         </div>
 
                         {/* Project info */}
-                        <div className="flex-1 min-w-0">
+                        <div className="min-w-0 flex-1">
                           <div className="flex items-start justify-between gap-4">
-                            <div className="flex-1 min-w-0">
-                              <h3 className="text-lg font-semibold text-white truncate">
+                            <div className="min-w-0 flex-1">
+                              <h3 className="truncate text-lg font-semibold text-white">
                                 {project.title || 'Untitled Project'}
                               </h3>
                               {project.featured && (
-                                <span className="inline-block px-2 py-1 bg-accent-500/20 text-accent-400 text-xs rounded mt-1">
+                                <span className="mt-1 inline-block rounded bg-accent-500/20 px-2 py-1 text-xs text-accent-400">
                                   Featured
                                 </span>
                               )}
                             </div>
 
                             {/* Actions */}
-                            <div className="flex items-center gap-2 flex-shrink-0">
+                            <div className="flex flex-shrink-0 items-center gap-2">
                               <button
                                 onClick={() => {
                                   setEditingProject(project)
                                   setIsCreating(false)
                                 }}
-                                className="p-2 text-dark-400 hover:text-primary-400 hover:bg-dark-700 rounded-lg transition-colors"
+                                className="rounded-lg p-2 text-dark-400 transition-colors hover:bg-dark-700 hover:text-primary-400"
                                 title="Edit"
                               >
-                                <Edit2 className="w-5 h-5" />
+                                <Edit2 className="h-5 w-5" />
                               </button>
                               <button
                                 onClick={() => setDeleteConfirm(project.id)}
-                                className="p-2 text-dark-400 hover:text-red-400 hover:bg-dark-700 rounded-lg transition-colors"
+                                className="rounded-lg p-2 text-dark-400 transition-colors hover:bg-dark-700 hover:text-red-400"
                                 title="Delete"
                               >
-                                <Trash2 className="w-5 h-5" />
+                                <Trash2 className="h-5 w-5" />
                               </button>
                             </div>
                           </div>
 
-                          <p className="text-dark-400 text-sm mt-3 line-clamp-2">
+                          <p className="mt-3 line-clamp-2 text-sm text-dark-400">
                             {project.purpose || 'No description'}
                           </p>
 
                           {/* Technologies */}
-                          <div className="flex flex-wrap gap-2 mt-3">
+                          <div className="mt-3 flex flex-wrap gap-2">
                             {project.techStack.slice(0, 5).map((tech: string, index: number) => (
                               <span
                                 key={index}
-                                className="px-2 py-1 bg-dark-700 text-dark-300 text-xs rounded"
+                                className="rounded bg-dark-700 px-2 py-1 text-xs text-dark-300"
                               >
                                 {tech}
                               </span>
                             ))}
                             {project.techStack.length > 5 && (
-                              <span className="px-2 py-1 text-dark-400 text-xs">
+                              <span className="px-2 py-1 text-xs text-dark-400">
                                 +{project.techStack.length - 5} more
                               </span>
                             )}
                           </div>
 
                           {/* Links */}
-                          <div className="flex flex-wrap items-center gap-3 mt-4">
+                          <div className="mt-4 flex flex-wrap items-center gap-3">
                             {project.githubUrl && (
                               <a
                                 href={project.githubUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-1 text-dark-400 hover:text-primary-400 text-sm transition-colors"
+                                className="flex items-center gap-1 text-sm text-dark-400 transition-colors hover:text-primary-400"
                               >
-                                <Github className="w-4 h-4" />
+                                <Github className="h-4 w-4" />
                                 GitHub
                               </a>
                             )}
@@ -748,9 +808,9 @@ export default function AdminDashboard() {
                                 href={project.liveUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-1 text-dark-400 hover:text-primary-400 text-sm transition-colors"
+                                className="flex items-center gap-1 text-sm text-dark-400 transition-colors hover:text-primary-400"
                               >
-                                <ExternalLink className="w-4 h-4" />
+                                <ExternalLink className="h-4 w-4" />
                                 Demo
                               </a>
                             )}
@@ -759,9 +819,9 @@ export default function AdminDashboard() {
                                 href={project.websiteUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-1 text-dark-400 hover:text-green-400 text-sm transition-colors"
+                                className="flex items-center gap-1 text-sm text-dark-400 transition-colors hover:text-green-400"
                               >
-                                <Globe className="w-4 h-4" />
+                                <Globe className="h-4 w-4" />
                                 Website
                               </a>
                             )}
@@ -770,9 +830,9 @@ export default function AdminDashboard() {
                                 href={project.appStoreUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-1 text-dark-400 hover:text-blue-400 text-sm transition-colors"
+                                className="flex items-center gap-1 text-sm text-dark-400 transition-colors hover:text-blue-400"
                               >
-                                <Smartphone className="w-4 h-4" />
+                                <Smartphone className="h-4 w-4" />
                                 App Store
                               </a>
                             )}
@@ -781,9 +841,9 @@ export default function AdminDashboard() {
                                 href={project.playStoreUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-1 text-dark-400 hover:text-green-400 text-sm transition-colors"
+                                className="flex items-center gap-1 text-sm text-dark-400 transition-colors hover:text-green-400"
                               >
-                                <Smartphone className="w-4 h-4" />
+                                <Smartphone className="h-4 w-4" />
                                 Play Store
                               </a>
                             )}
@@ -792,9 +852,9 @@ export default function AdminDashboard() {
                                 href={project.docsUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-1 text-dark-400 hover:text-yellow-400 text-sm transition-colors"
+                                className="flex items-center gap-1 text-sm text-dark-400 transition-colors hover:text-yellow-400"
                               >
-                                <FileText className="w-4 h-4" />
+                                <FileText className="h-4 w-4" />
                                 Docs
                               </a>
                             )}
@@ -803,9 +863,9 @@ export default function AdminDashboard() {
                                 href={project.videoUrl}
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="flex items-center gap-1 text-dark-400 hover:text-red-400 text-sm transition-colors"
+                                className="flex items-center gap-1 text-sm text-dark-400 transition-colors hover:text-red-400"
                               >
-                                <Play className="w-4 h-4" />
+                                <Play className="h-4 w-4" />
                                 Video
                               </a>
                             )}
@@ -819,22 +879,22 @@ export default function AdminDashboard() {
                           initial={{ opacity: 0, height: 0 }}
                           animate={{ opacity: 1, height: 'auto' }}
                           exit={{ opacity: 0, height: 0 }}
-                          className="mt-4 pt-4 border-t border-dark-700"
+                          className="mt-4 border-t border-dark-700 pt-4"
                         >
                           <div className="flex items-center justify-between">
-                            <p className="text-red-400 text-sm">
+                            <p className="text-sm text-red-400">
                               Are you sure you want to delete this project?
                             </p>
                             <div className="flex items-center gap-2">
                               <button
                                 onClick={() => setDeleteConfirm(null)}
-                                className="px-3 py-1 text-dark-300 hover:text-white transition-colors"
+                                className="px-3 py-1 text-dark-300 transition-colors hover:text-white"
                               >
                                 Cancel
                               </button>
                               <button
                                 onClick={() => handleDeleteProject(project.id)}
-                                className="px-3 py-1 bg-red-600 hover:bg-red-700 text-white rounded transition-colors"
+                                className="rounded bg-red-600 px-3 py-1 text-white transition-colors hover:bg-red-700"
                               >
                                 Delete
                               </button>
@@ -847,10 +907,12 @@ export default function AdminDashboard() {
                 </AnimatePresence>
 
                 {projects.length === 0 && (
-                  <div className="text-center py-16">
-                    <FolderOpen className="w-16 h-16 text-dark-600 mx-auto mb-4" />
+                  <div className="py-16 text-center">
+                    <FolderOpen className="mx-auto mb-4 h-16 w-16 text-dark-600" />
                     <h3 className="text-lg font-medium text-dark-300">No projects yet</h3>
-                    <p className="text-dark-500 mt-1">Click &quot;Add Project&quot; to create your first project</p>
+                    <p className="mt-1 text-dark-500">
+                      Click &quot;Add Project&quot; to create your first project
+                    </p>
                   </div>
                 )}
               </div>
@@ -905,9 +967,7 @@ export default function AdminDashboard() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
             >
-              <ExperienceEditor 
-                onNotify={(type, message) => setNotification({ type, message })}
-              />
+              <ExperienceEditor onNotify={(type, message) => setNotification({ type, message })} />
             </motion.div>
           ) : activeTab === 'institutionalPrograms' ? (
             <motion.div
@@ -927,9 +987,7 @@ export default function AdminDashboard() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
             >
-              <TestimonialEditor 
-                onNotify={(type, message) => setNotification({ type, message })}
-              />
+              <TestimonialEditor onNotify={(type, message) => setNotification({ type, message })} />
             </motion.div>
           ) : activeTab === 'certifications' ? (
             <motion.div
@@ -938,7 +996,7 @@ export default function AdminDashboard() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
             >
-              <CertificationEditor 
+              <CertificationEditor
                 onNotify={(type, message) => setNotification({ type, message })}
               />
             </motion.div>
@@ -949,9 +1007,7 @@ export default function AdminDashboard() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
             >
-              <ServiceEditor 
-                onNotify={(type, message) => setNotification({ type, message })}
-              />
+              <ServiceEditor onNotify={(type, message) => setNotification({ type, message })} />
             </motion.div>
           ) : activeTab === 'media' ? (
             <motion.div
@@ -960,9 +1016,7 @@ export default function AdminDashboard() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
             >
-              <MediaUploader 
-                onNotify={(type, message) => setNotification({ type, message })}
-              />
+              <MediaUploader onNotify={(type, message) => setNotification({ type, message })} />
             </motion.div>
           ) : activeTab === 'skills' ? (
             <motion.div
@@ -971,9 +1025,7 @@ export default function AdminDashboard() {
               animate={{ opacity: 1, x: 0 }}
               exit={{ opacity: 0, x: -20 }}
             >
-              <SkillsEditor
-                onNotify={(type, message) => setNotification({ type, message })}
-              />
+              <SkillsEditor onNotify={(type, message) => setNotification({ type, message })} />
             </motion.div>
           ) : activeTab === 'resources' ? (
             <motion.div
@@ -1024,11 +1076,8 @@ export default function AdminDashboard() {
         </AnimatePresence>
 
         {/* Quick links */}
-        <div className="mt-8 pt-8 border-t border-dark-700">
-          <Link 
-            href="/" 
-            className="text-primary-400 hover:text-primary-300 transition-colors"
-          >
+        <div className="mt-8 border-t border-dark-700 pt-8">
+          <Link href="/" className="text-primary-400 transition-colors hover:text-primary-300">
             ← View Portfolio
           </Link>
         </div>
@@ -1111,7 +1160,8 @@ async function normalizeCoverBanner(file: File): Promise<{ file: File; previewUr
 
     const blob = await new Promise<Blob>((resolve, reject) => {
       canvas.toBlob(
-        result => result ? resolve(result) : reject(new Error('Could not prepare the banner image.')),
+        (result) =>
+          result ? resolve(result) : reject(new Error('Could not prepare the banner image.')),
         'image/webp',
         0.92
       )
@@ -1127,6 +1177,11 @@ async function normalizeCoverBanner(file: File): Promise<{ file: File; previewUr
 
 function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
   const [formData, setFormData] = useState<Profile>(profile)
+  const [storage, setStorage] = useState<{
+    images: string
+    videoAudioDocuments: string
+    advice: string
+  } | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadingCover, setUploadingCover] = useState(false)
   const [coverPreviewUrl, setCoverPreviewUrl] = useState('')
@@ -1138,6 +1193,13 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
   useEffect(() => {
     setFormData(profile)
   }, [profile])
+
+  useEffect(() => {
+    fetch('/api/upload/status', { cache: 'no-store', credentials: 'include' })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((data) => setStorage(data))
+      .catch(() => setStorage(null))
+  }, [])
 
   useEffect(() => {
     return () => {
@@ -1228,31 +1290,38 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
   return (
     <div>
       <div className="mb-8">
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-          <User className="w-6 h-6 text-primary-500" />
+        <h1 className="flex items-center gap-2 text-2xl font-bold text-white">
+          <User className="h-6 w-6 text-primary-500" />
           Edit Profile
         </h1>
-        <p className="text-dark-400 mt-1">Update your personal information and profile picture</p>
+        <p className="mt-1 text-dark-400">Update your personal information and profile picture</p>
       </div>
 
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* Profile Image Section */}
-        <div className="bg-dark-800/50 border border-dark-700 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Profile Picture</h2>
-          <div className="flex flex-col sm:flex-row items-center gap-6">
+        {storage && storage.images === 'none' && (
+          <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
+            <p className="text-sm font-medium text-amber-300">Image uploads are not configured</p>
+            <p className="mt-1 text-sm text-dark-300">{storage.advice}</p>
+          </div>
+        )}
+
+        <div className="rounded-xl border border-dark-700 bg-dark-800/50 p-6">
+          <h2 className="mb-4 text-lg font-semibold text-white">Profile Picture</h2>
+          <div className="flex flex-col items-center gap-6 sm:flex-row">
             <div className="relative">
-              <div className="w-32 h-32 rounded-full overflow-hidden bg-dark-700 border-4 border-dark-600">
+              <div className="h-32 w-32 overflow-hidden rounded-full border-4 border-dark-600 bg-dark-700">
                 {formData.image ? (
                   <Image
                     src={formData.image}
                     alt="Profile"
                     width={128}
                     height={128}
-                    className="w-full h-full object-cover"
+                    className="h-full w-full object-cover"
                   />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-dark-500">
-                    <User className="w-12 h-12" />
+                  <div className="flex h-full w-full items-center justify-center text-dark-500">
+                    <User className="h-12 w-12" />
                   </div>
                 )}
               </div>
@@ -1260,12 +1329,12 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={uploading}
-                className="absolute bottom-0 right-0 p-2 bg-primary-600 hover:bg-primary-700 text-white rounded-full shadow-lg transition-colors"
+                className="absolute bottom-0 right-0 rounded-full bg-primary-600 p-2 text-white shadow-lg transition-colors hover:bg-primary-700"
               >
                 {uploading ? (
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                  <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
                 ) : (
-                  <Camera className="w-5 h-5" />
+                  <Camera className="h-5 w-5" />
                 )}
               </button>
               <input
@@ -1278,16 +1347,20 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
             </div>
             <div className="text-center sm:text-left">
               <p className="text-dark-300">Click the camera icon to upload a new photo</p>
-              <p className="text-dark-500 text-sm mt-1">Recommended: Square image, at least 256x256px</p>
-              <p className="text-dark-500 text-sm">Max file size: 5MB (JPG, PNG, WebP)</p>
+              <p className="mt-1 text-sm text-dark-500">
+                Recommended: Square image, at least 256x256px
+              </p>
+              <p className="text-sm text-dark-500">
+                JPG, PNG, WebP, GIF or AVIF. Large photos are resized automatically.
+              </p>
             </div>
           </div>
         </div>
 
         {/* Cover Image Section */}
-        <div className="bg-dark-800/50 border border-dark-700 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Cover Banner</h2>
-          <div className="relative aspect-[7/2] w-full overflow-hidden rounded-xl bg-dark-700 border border-dark-600 mb-4">
+        <div className="rounded-xl border border-dark-700 bg-dark-800/50 p-6">
+          <h2 className="mb-4 text-lg font-semibold text-white">Cover Banner</h2>
+          <div className="relative mb-4 aspect-[7/2] w-full overflow-hidden rounded-xl border border-dark-600 bg-dark-700">
             {coverPreviewUrl || formData.coverImage ? (
               <Image
                 src={coverPreviewUrl || formData.coverImage || ''}
@@ -1298,8 +1371,8 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
                 sizes="(max-width: 1024px) 100vw, 900px"
               />
             ) : (
-              <div className="w-full h-full bg-gradient-to-br from-primary-700 via-primary-900 to-dark-950 flex items-center justify-center">
-                <p className="text-dark-400 text-sm">No cover image — a gradient will be shown</p>
+              <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-primary-700 via-primary-900 to-dark-950">
+                <p className="text-sm text-dark-400">No cover image — a gradient will be shown</p>
               </div>
             )}
             {uploadingCover && (
@@ -1315,12 +1388,12 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
               type="button"
               onClick={() => coverInputRef.current?.click()}
               disabled={uploadingCover}
-              className="px-4 py-2 bg-primary-600 hover:bg-primary-700 text-white rounded-lg text-sm font-medium transition-colors flex items-center gap-2"
+              className="flex items-center gap-2 rounded-lg bg-primary-600 px-4 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-700"
             >
               {uploadingCover ? (
-                <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
               ) : (
-                <Upload className="w-4 h-4" />
+                <Upload className="h-4 w-4" />
               )}
               Upload Cover
             </button>
@@ -1328,7 +1401,7 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
               <button
                 type="button"
                 onClick={() => setFormData({ ...formData, coverImage: '' })}
-                className="px-4 py-2 bg-dark-700 text-dark-300 rounded-lg text-sm hover:bg-dark-600 transition-colors"
+                className="rounded-lg bg-dark-700 px-4 py-2 text-sm text-dark-300 transition-colors hover:bg-dark-600"
               >
                 Remove
               </button>
@@ -1342,66 +1415,69 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
             />
           </div>
           <div className="mt-3 rounded-lg border border-dark-700 bg-dark-900/60 p-3">
-            <p className="text-sm font-medium text-dark-200">LinkedIn-style banner output: 1400 × 400 px</p>
+            <p className="text-sm font-medium text-dark-200">
+              LinkedIn-style banner output: 1400 × 400 px
+            </p>
             <p className="mt-1 text-xs leading-5 text-dark-500">
-              Any landscape image you choose is automatically center-cropped to the exact 7:2 hero ratio before upload.
-              The preview above uses the same ratio as the public portfolio, so what you see here is what visitors will see.
-              Keep important text and logos away from the extreme edges.
+              Any landscape image you choose is automatically center-cropped to the exact 7:2 hero
+              ratio before upload. The preview above uses the same ratio as the public portfolio, so
+              what you see here is what visitors will see. Keep important text and logos away from
+              the extreme edges.
             </p>
           </div>
         </div>
 
         {/* Basic Info */}
-        <div className="bg-dark-800/50 border border-dark-700 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Basic Information</h2>
-          <div className="grid sm:grid-cols-2 gap-6">
+        <div className="rounded-xl border border-dark-700 bg-dark-800/50 p-6">
+          <h2 className="mb-4 text-lg font-semibold text-white">Basic Information</h2>
+          <div className="grid gap-6 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Full Name</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">Full Name</label>
               <input
                 type="text"
                 value={formData.name}
                 onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="Your full name"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Title</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">Title</label>
               <input
                 type="text"
                 value={formData.title}
                 onChange={(e) => setFormData({ ...formData, title: e.target.value })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="Robotics & IoT Engineer | Full-Stack Systems Developer | Technical Project Manager"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Subtitle</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">Subtitle</label>
               <input
                 type="text"
                 value={formData.subtitle}
                 onChange={(e) => setFormData({ ...formData, subtitle: e.target.value })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="Planning, designing, building and delivering practical technology systems"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Status</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">Status</label>
               <input
                 type="text"
                 value={formData.status}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="Available for Engineering Projects"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-dark-300 mb-2">Bio</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">Bio</label>
               <textarea
                 value={formData.bio}
                 onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
                 rows={4}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors resize-none"
+                className="w-full resize-none rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="Tell people about yourself..."
               />
             </div>
@@ -1409,26 +1485,28 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
         </div>
 
         {/* CV Upload Section */}
-        <div className="bg-dark-800/50 border border-dark-700 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">CV / Resume</h2>
-          <div className="flex flex-col sm:flex-row items-start gap-6">
+        <div className="rounded-xl border border-dark-700 bg-dark-800/50 p-6">
+          <h2 className="mb-4 text-lg font-semibold text-white">CV / Resume</h2>
+          <div className="flex flex-col items-start gap-6 sm:flex-row">
             <div className="flex-1">
-              <p className="text-dark-300 mb-4">Upload your CV or resume to make it available for download on your portfolio.</p>
-              
+              <p className="mb-4 text-dark-300">
+                Upload your CV or resume to make it available for download on your portfolio.
+              </p>
+
               {formData.cv && (
-                <div className="mb-4 p-4 bg-dark-900 rounded-lg border border-dark-600">
+                <div className="mb-4 rounded-lg border border-dark-600 bg-dark-900 p-4">
                   <div className="flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 bg-primary-600/20 rounded-lg flex items-center justify-center">
-                        <Upload className="w-5 h-5 text-primary-500" />
+                      <div className="flex h-10 w-10 items-center justify-center rounded-lg bg-primary-600/20">
+                        <Upload className="h-5 w-5 text-primary-500" />
                       </div>
                       <div>
-                        <p className="text-white font-medium">CV Uploaded</p>
-                        <a 
-                          href={formData.cv} 
-                          target="_blank" 
+                        <p className="font-medium text-white">CV Uploaded</p>
+                        <a
+                          href={formData.cv}
+                          target="_blank"
                           rel="noopener noreferrer"
-                          className="text-primary-400 text-sm hover:underline"
+                          className="text-sm text-primary-400 hover:underline"
                         >
                           View CV →
                         </a>
@@ -1437,7 +1515,7 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
                     <button
                       type="button"
                       onClick={() => setFormData({ ...formData, cv: '' })}
-                      className="text-red-400 hover:text-red-300 text-sm"
+                      className="text-sm text-red-400 hover:text-red-300"
                     >
                       Remove
                     </button>
@@ -1449,16 +1527,16 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
                 type="button"
                 onClick={() => cvInputRef.current?.click()}
                 disabled={uploadingCV}
-                className="flex items-center gap-2 px-4 py-2 bg-dark-700 hover:bg-dark-600 text-white rounded-lg transition-colors"
+                className="flex items-center gap-2 rounded-lg bg-dark-700 px-4 py-2 text-white transition-colors hover:bg-dark-600"
               >
                 {uploadingCV ? (
                   <>
-                    <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                    <div className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" />
                     Uploading...
                   </>
                 ) : (
                   <>
-                    <Upload className="w-5 h-5" />
+                    <Upload className="h-5 w-5" />
                     {formData.cv ? 'Replace CV' : 'Upload CV'}
                   </>
                 )}
@@ -1470,42 +1548,44 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
                 onChange={handleCVUpload}
                 className="hidden"
               />
-              <p className="text-dark-500 text-sm mt-2">Accepted formats: PDF, DOC, DOCX (max 10MB)</p>
+              <p className="mt-2 text-sm text-dark-500">
+                Accepted formats: PDF, DOC, DOCX (max 10MB)
+              </p>
             </div>
           </div>
         </div>
 
         {/* Contact Info */}
-        <div className="bg-dark-800/50 border border-dark-700 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Contact Information</h2>
-          <div className="grid sm:grid-cols-2 gap-6">
+        <div className="rounded-xl border border-dark-700 bg-dark-800/50 p-6">
+          <h2 className="mb-4 text-lg font-semibold text-white">Contact Information</h2>
+          <div className="grid gap-6 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Email</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">Email</label>
               <input
                 type="email"
                 value={formData.email}
                 onChange={(e) => setFormData({ ...formData, email: e.target.value })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="your@email.com"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Phone</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">Phone</label>
               <input
                 type="tel"
                 value={formData.phone}
                 onChange={(e) => setFormData({ ...formData, phone: e.target.value })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="+260 XXX XXX XXX"
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="block text-sm font-medium text-dark-300 mb-2">Location</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">Location</label>
               <input
                 type="text"
                 value={formData.location}
                 onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="City, Country"
               />
             </div>
@@ -1513,66 +1593,96 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
         </div>
 
         {/* Social Links */}
-        <div className="bg-dark-800/50 border border-dark-700 rounded-xl p-6">
-          <h2 className="text-lg font-semibold text-white mb-4">Social Links</h2>
-          <div className="grid sm:grid-cols-2 gap-6">
+        <div className="rounded-xl border border-dark-700 bg-dark-800/50 p-6">
+          <h2 className="mb-4 text-lg font-semibold text-white">Social Links</h2>
+          <div className="grid gap-6 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">GitHub</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">GitHub</label>
               <input
                 type="url"
                 value={formData.socialLinks.github || ''}
-                onChange={(e) => setFormData({ ...formData, socialLinks: { ...formData.socialLinks, github: e.target.value } })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    socialLinks: { ...formData.socialLinks, github: e.target.value },
+                  })
+                }
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="https://github.com/username"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">LinkedIn</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">LinkedIn</label>
               <input
                 type="url"
                 value={formData.socialLinks.linkedin || ''}
-                onChange={(e) => setFormData({ ...formData, socialLinks: { ...formData.socialLinks, linkedin: e.target.value } })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    socialLinks: { ...formData.socialLinks, linkedin: e.target.value },
+                  })
+                }
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="https://linkedin.com/in/username"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Twitter/X</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">Twitter/X</label>
               <input
                 type="url"
                 value={formData.socialLinks.twitter || ''}
-                onChange={(e) => setFormData({ ...formData, socialLinks: { ...formData.socialLinks, twitter: e.target.value } })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    socialLinks: { ...formData.socialLinks, twitter: e.target.value },
+                  })
+                }
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="https://twitter.com/username"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">TikTok</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">TikTok</label>
               <input
                 type="url"
                 value={formData.socialLinks.tiktok || ''}
-                onChange={(e) => setFormData({ ...formData, socialLinks: { ...formData.socialLinks, tiktok: e.target.value } })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    socialLinks: { ...formData.socialLinks, tiktok: e.target.value },
+                  })
+                }
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="https://www.tiktok.com/@username"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">YouTube</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">YouTube</label>
               <input
                 type="url"
                 value={formData.socialLinks.youtube || ''}
-                onChange={(e) => setFormData({ ...formData, socialLinks: { ...formData.socialLinks, youtube: e.target.value } })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    socialLinks: { ...formData.socialLinks, youtube: e.target.value },
+                  })
+                }
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="https://www.youtube.com/@channel"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Website</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">Website</label>
               <input
                 type="url"
                 value={formData.socialLinks.website || ''}
-                onChange={(e) => setFormData({ ...formData, socialLinks: { ...formData.socialLinks, website: e.target.value } })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                onChange={(e) =>
+                  setFormData({
+                    ...formData,
+                    socialLinks: { ...formData.socialLinks, website: e.target.value },
+                  })
+                }
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="https://yourwebsite.com"
               />
             </div>
@@ -1582,7 +1692,7 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
         {/* Save Button */}
         <div className="flex justify-end">
           <button type="submit" className="btn-primary flex items-center gap-2">
-            <Save className="w-5 h-5" />
+            <Save className="h-5 w-5" />
             Save Profile
           </button>
         </div>
@@ -1635,7 +1745,7 @@ function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
     if (techInput.trim() && !formData.techStack.includes(techInput.trim())) {
       setFormData({
         ...formData,
-        techStack: [...formData.techStack, techInput.trim()]
+        techStack: [...formData.techStack, techInput.trim()],
       })
       setTechInput('')
     }
@@ -1644,7 +1754,7 @@ function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
   const removeTechnology = (tech: string) => {
     setFormData({
       ...formData,
-      techStack: formData.techStack.filter((t: string) => t !== tech)
+      techStack: formData.techStack.filter((t: string) => t !== tech),
     })
   }
 
@@ -1653,48 +1763,41 @@ function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
       initial={{ opacity: 0 }}
       animate={{ opacity: 1 }}
       exit={{ opacity: 0 }}
-      className="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 backdrop-blur-sm"
       onClick={onClose}
     >
       <motion.div
         initial={{ opacity: 0, scale: 0.95, y: 20 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
         exit={{ opacity: 0, scale: 0.95, y: 20 }}
-        className="bg-dark-800 border border-dark-700 rounded-2xl w-full max-w-4xl max-h-[calc(100vh-2rem)] overflow-y-auto overscroll-contain"
+        className="max-h-[calc(100vh-2rem)] w-full max-w-4xl overflow-y-auto overscroll-contain rounded-2xl border border-dark-700 bg-dark-800"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal header */}
-        <div className="flex items-center justify-between p-6 border-b border-dark-700">
+        <div className="flex items-center justify-between border-b border-dark-700 p-6">
           <h2 className="text-xl font-semibold text-white">
             {isNew ? 'Add New Project' : 'Edit Project'}
           </h2>
           <button
             onClick={onClose}
-            className="p-2 text-dark-400 hover:text-white hover:bg-dark-700 rounded-lg transition-colors"
+            className="rounded-lg p-2 text-dark-400 transition-colors hover:bg-dark-700 hover:text-white"
           >
-            <X className="w-5 h-5" />
+            <X className="h-5 w-5" />
           </button>
         </div>
 
         {/* Modal form */}
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+        <form onSubmit={handleSubmit} className="space-y-6 p-6">
           {/* Project Image */}
           <div>
-            <label className="block text-sm font-medium text-dark-300 mb-2">
-              Project Image
-            </label>
+            <label className="mb-2 block text-sm font-medium text-dark-300">Project Image</label>
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-              <div className="w-32 h-24 bg-dark-700 rounded-lg overflow-hidden relative flex-shrink-0">
+              <div className="relative h-24 w-32 flex-shrink-0 overflow-hidden rounded-lg bg-dark-700">
                 {formData.image && formData.image !== '/images/projects/default.jpg' ? (
-                  <Image
-                    src={formData.image}
-                    alt="Project"
-                    fill
-                    className="object-cover"
-                  />
+                  <Image src={formData.image} alt="Project" fill className="object-cover" />
                 ) : (
-                  <div className="w-full h-full flex items-center justify-center text-dark-500">
-                    <ImageIcon className="w-8 h-8" />
+                  <div className="flex h-full w-full items-center justify-center text-dark-500">
+                    <ImageIcon className="h-8 w-8" />
                   </div>
                 )}
               </div>
@@ -1703,21 +1806,21 @@ function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
                   type="button"
                   onClick={() => fileInputRef.current?.click()}
                   disabled={uploading}
-                  className="flex items-center gap-2 px-4 py-2 bg-dark-700 hover:bg-dark-600 text-white rounded-lg transition-colors"
+                  className="flex items-center gap-2 rounded-lg bg-dark-700 px-4 py-2 text-white transition-colors hover:bg-dark-600"
                 >
                   {uploading ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                      <div className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
                       Uploading...
                     </>
                   ) : (
                     <>
-                      <Upload className="w-4 h-4" />
+                      <Upload className="h-4 w-4" />
                       Upload Image
                     </>
                   )}
                 </button>
-                <p className="text-dark-500 text-xs mt-1">JPG, PNG, WebP (max 5MB)</p>
+                <p className="mt-1 text-xs text-dark-500">JPG, PNG, WebP (max 5MB)</p>
               </div>
               <input
                 ref={fileInputRef}
@@ -1731,84 +1834,84 @@ function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
 
           {/* Title */}
           <div>
-            <label className="block text-sm font-medium text-dark-300 mb-2">
-              Project Title *
-            </label>
+            <label className="mb-2 block text-sm font-medium text-dark-300">Project Title *</label>
             <input
               type="text"
               value={formData.title}
               onChange={(e) => setFormData({ ...formData, title: e.target.value })}
               required
-              className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+              className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
               placeholder="Enter project title"
             />
           </div>
 
           {/* Purpose */}
           <div>
-            <label className="block text-sm font-medium text-dark-300 mb-2">
-              Purpose *
-            </label>
+            <label className="mb-2 block text-sm font-medium text-dark-300">Purpose *</label>
             <input
               type="text"
               value={formData.purpose}
               onChange={(e) => setFormData({ ...formData, purpose: e.target.value })}
               required
-              className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+              className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
               placeholder="Brief purpose of the project"
             />
           </div>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Professional Role</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">
+                Professional Role
+              </label>
               <input
                 type="text"
                 value={formData.role || ''}
                 onChange={(e) => setFormData({ ...formData, role: e.target.value })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="e.g. Robotics & IoT Engineer"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Project Type</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">Project Type</label>
               <input
                 type="text"
                 value={formData.projectType || ''}
                 onChange={(e) => setFormData({ ...formData, projectType: e.target.value })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="R&D / Client Project / Prototype / Production"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Organisation / Context</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">
+                Organisation / Context
+              </label>
               <input
                 type="text"
                 value={formData.organization || ''}
                 onChange={(e) => setFormData({ ...formData, organization: e.target.value })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="Robotix Institute / Client project / Personal R&D"
               />
             </div>
             <div>
-              <label className="block text-sm font-medium text-dark-300 mb-2">Status</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">Status</label>
               <input
                 type="text"
                 value={formData.status || ''}
                 onChange={(e) => setFormData({ ...formData, status: e.target.value })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="Production / Development / Prototype / Concept"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-sm font-medium text-dark-300 mb-2">My Contribution</label>
+            <label className="mb-2 block text-sm font-medium text-dark-300">My Contribution</label>
             <input
               type="text"
               value={formData.contribution || ''}
               onChange={(e) => setFormData({ ...formData, contribution: e.target.value })}
-              className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+              className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
               placeholder="Built by me / Contributed to / Team project / Planned by me"
             />
             <p className="mt-2 text-xs text-dark-500">
@@ -1818,57 +1921,51 @@ function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
 
           {/* Problem Solved */}
           <div>
-            <label className="block text-sm font-medium text-dark-300 mb-2">
-              Problem Solved *
-            </label>
+            <label className="mb-2 block text-sm font-medium text-dark-300">Problem Solved *</label>
             <textarea
               value={formData.problemSolved}
               onChange={(e) => setFormData({ ...formData, problemSolved: e.target.value })}
               required
               rows={3}
-              className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors resize-none"
+              className="w-full resize-none rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
               placeholder="Describe the problem this project solves"
             />
           </div>
 
           {/* System Logic */}
           <div>
-            <label className="block text-sm font-medium text-dark-300 mb-2">
-              System Logic *
-            </label>
+            <label className="mb-2 block text-sm font-medium text-dark-300">System Logic *</label>
             <textarea
               value={formData.systemLogic}
               onChange={(e) => setFormData({ ...formData, systemLogic: e.target.value })}
               required
               rows={3}
-              className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors resize-none"
+              className="w-full resize-none rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
               placeholder="Explain how the system works"
             />
           </div>
 
           {/* Outcome */}
           <div>
-            <label className="block text-sm font-medium text-dark-300 mb-2">
-              Outcome *
-            </label>
+            <label className="mb-2 block text-sm font-medium text-dark-300">Outcome *</label>
             <textarea
               value={formData.outcome}
               onChange={(e) => setFormData({ ...formData, outcome: e.target.value })}
               required
               rows={2}
-              className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors resize-none"
+              className="w-full resize-none rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
               placeholder="Results and achievements"
             />
           </div>
 
           {/* Featured */}
           <div className="flex items-center">
-            <label className="flex items-center gap-3 cursor-pointer">
+            <label className="flex cursor-pointer items-center gap-3">
               <input
                 type="checkbox"
                 checked={formData.featured}
                 onChange={(e) => setFormData({ ...formData, featured: e.target.checked })}
-                className="w-5 h-5 rounded border-dark-600 bg-dark-900 text-primary-500 focus:ring-primary-500 focus:ring-offset-dark-800"
+                className="h-5 w-5 rounded border-dark-600 bg-dark-900 text-primary-500 focus:ring-primary-500 focus:ring-offset-dark-800"
               />
               <span className="text-dark-300">Featured Project</span>
             </label>
@@ -1876,40 +1973,38 @@ function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
 
           {/* Technologies */}
           <div>
-            <label className="block text-sm font-medium text-dark-300 mb-2">
-              Tech Stack
-            </label>
+            <label className="mb-2 block text-sm font-medium text-dark-300">Tech Stack</label>
             <div className="flex gap-2">
               <input
                 type="text"
                 value={techInput}
                 onChange={(e) => setTechInput(e.target.value)}
                 onKeyDown={(e) => e.key === 'Enter' && (e.preventDefault(), addTechnology())}
-                className="flex-1 px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="flex-1 rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="Add technology (press Enter)"
               />
               <button
                 type="button"
                 onClick={addTechnology}
-                className="px-4 py-3 bg-primary-600 hover:bg-primary-700 text-white rounded-lg transition-colors"
+                className="rounded-lg bg-primary-600 px-4 py-3 text-white transition-colors hover:bg-primary-700"
               >
-                <Plus className="w-5 h-5" />
+                <Plus className="h-5 w-5" />
               </button>
             </div>
             {formData.techStack.length > 0 && (
-              <div className="flex flex-wrap gap-2 mt-3">
+              <div className="mt-3 flex flex-wrap gap-2">
                 {formData.techStack.map((tech: string, index: number) => (
                   <span
                     key={index}
-                    className="inline-flex items-center gap-1 px-3 py-1 bg-dark-700 text-dark-300 text-sm rounded-lg"
+                    className="inline-flex items-center gap-1 rounded-lg bg-dark-700 px-3 py-1 text-sm text-dark-300"
                   >
                     {tech}
                     <button
                       type="button"
                       onClick={() => removeTechnology(tech)}
-                      className="text-dark-500 hover:text-red-400 transition-colors"
+                      className="text-dark-500 transition-colors hover:text-red-400"
                     >
-                      <X className="w-4 h-4" />
+                      <X className="h-4 w-4" />
                     </button>
                   </span>
                 ))}
@@ -1919,90 +2014,90 @@ function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
 
           {/* Links Section */}
           <div className="space-y-4">
-            <h4 className="text-sm font-medium text-dark-300 flex items-center gap-2">
-              <ExternalLink className="w-4 h-4" />
+            <h4 className="flex items-center gap-2 text-sm font-medium text-dark-300">
+              <ExternalLink className="h-4 w-4" />
               Project Links
             </h4>
-            
+
             {/* Row 1: GitHub & Live Demo */}
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-dark-400 mb-2">
-                  <Github className="w-4 h-4 inline mr-1" /> GitHub URL
+                <label className="mb-2 block text-sm font-medium text-dark-400">
+                  <Github className="mr-1 inline h-4 w-4" /> GitHub URL
                 </label>
                 <input
                   type="url"
                   value={formData.githubUrl || ''}
                   onChange={(e) => setFormData({ ...formData, githubUrl: e.target.value })}
-                  className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                  className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                   placeholder="https://github.com/..."
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-dark-400 mb-2">
-                  <ExternalLink className="w-4 h-4 inline mr-1" /> Live Demo URL
+                <label className="mb-2 block text-sm font-medium text-dark-400">
+                  <ExternalLink className="mr-1 inline h-4 w-4" /> Live Demo URL
                 </label>
                 <input
                   type="url"
                   value={formData.liveUrl || ''}
                   onChange={(e) => setFormData({ ...formData, liveUrl: e.target.value })}
-                  className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                  className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                   placeholder="https://demo.example.com"
                 />
               </div>
             </div>
 
             {/* Row 2: Website & Documentation */}
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-dark-400 mb-2">
-                  <Globe className="w-4 h-4 inline mr-1" /> Website URL
+                <label className="mb-2 block text-sm font-medium text-dark-400">
+                  <Globe className="mr-1 inline h-4 w-4" /> Website URL
                 </label>
                 <input
                   type="url"
                   value={formData.websiteUrl || ''}
                   onChange={(e) => setFormData({ ...formData, websiteUrl: e.target.value })}
-                  className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                  className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                   placeholder="https://www.example.com"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-dark-400 mb-2">
-                  <FileText className="w-4 h-4 inline mr-1" /> Documentation URL
+                <label className="mb-2 block text-sm font-medium text-dark-400">
+                  <FileText className="mr-1 inline h-4 w-4" /> Documentation URL
                 </label>
                 <input
                   type="url"
                   value={formData.docsUrl || ''}
                   onChange={(e) => setFormData({ ...formData, docsUrl: e.target.value })}
-                  className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                  className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                   placeholder="https://docs.example.com"
                 />
               </div>
             </div>
 
             {/* Row 3: App Store & Play Store */}
-            <div className="grid sm:grid-cols-2 gap-4">
+            <div className="grid gap-4 sm:grid-cols-2">
               <div>
-                <label className="block text-sm font-medium text-dark-400 mb-2">
-                  <Smartphone className="w-4 h-4 inline mr-1" /> App Store URL
+                <label className="mb-2 block text-sm font-medium text-dark-400">
+                  <Smartphone className="mr-1 inline h-4 w-4" /> App Store URL
                 </label>
                 <input
                   type="url"
                   value={formData.appStoreUrl || ''}
                   onChange={(e) => setFormData({ ...formData, appStoreUrl: e.target.value })}
-                  className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                  className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                   placeholder="https://apps.apple.com/..."
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-dark-400 mb-2">
-                  <Smartphone className="w-4 h-4 inline mr-1" /> Play Store URL
+                <label className="mb-2 block text-sm font-medium text-dark-400">
+                  <Smartphone className="mr-1 inline h-4 w-4" /> Play Store URL
                 </label>
                 <input
                   type="url"
                   value={formData.playStoreUrl || ''}
                   onChange={(e) => setFormData({ ...formData, playStoreUrl: e.target.value })}
-                  className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                  className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                   placeholder="https://play.google.com/store/apps/..."
                 />
               </div>
@@ -2010,33 +2105,30 @@ function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
 
             {/* Row 4: Video */}
             <div>
-              <label className="block text-sm font-medium text-dark-400 mb-2">
-                <Play className="w-4 h-4 inline mr-1" /> Video URL (YouTube, Vimeo, etc.)
+              <label className="mb-2 block text-sm font-medium text-dark-400">
+                <Play className="mr-1 inline h-4 w-4" /> Video URL (YouTube, Vimeo, etc.)
               </label>
               <input
                 type="url"
                 value={formData.videoUrl || ''}
                 onChange={(e) => setFormData({ ...formData, videoUrl: e.target.value })}
-                className="w-full px-4 py-3 bg-dark-900 border border-dark-700 rounded-lg text-white placeholder-dark-500 focus:outline-none focus:border-primary-500 transition-colors"
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
                 placeholder="https://youtube.com/watch?v=..."
               />
             </div>
           </div>
 
           {/* Action buttons */}
-          <div className="flex items-center justify-end gap-4 pt-4 border-t border-dark-700">
+          <div className="flex items-center justify-end gap-4 border-t border-dark-700 pt-4">
             <button
               type="button"
               onClick={onClose}
-              className="px-6 py-2 text-dark-300 hover:text-white transition-colors"
+              className="px-6 py-2 text-dark-300 transition-colors hover:text-white"
             >
               Cancel
             </button>
-            <button
-              type="submit"
-              className="btn-primary flex items-center gap-2"
-            >
-              <Save className="w-5 h-5" />
+            <button type="submit" className="btn-primary flex items-center gap-2">
+              <Save className="h-5 w-5" />
               {isNew ? 'Create Project' : 'Save Changes'}
             </button>
           </div>
@@ -2075,12 +2167,13 @@ function ServiceLeadsPanel() {
   const loadLeads = (silent = false) => {
     if (!silent) setLoading(true)
     fetch('/api/service-inquiry')
-      .then(async response => {
+      .then(async (response) => {
         const data = await response.json()
         if (!response.ok) throw new Error(data.error || 'Unable to load inquiries.')
-        setLeads(data.leads || []); setLoadError('')
+        setLeads(data.leads || [])
+        setLoadError('')
       })
-      .catch(error => setLoadError(error.message || 'Unable to load inquiries.'))
+      .catch((error) => setLoadError(error.message || 'Unable to load inquiries.'))
       .finally(() => {
         if (!silent) setLoading(false)
       })
@@ -2112,7 +2205,7 @@ function ServiceLeadsPanel() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, status }),
     })
-    setLeads(prev => prev.map(l => l.id === id ? { ...l, status } : l))
+    setLeads((prev) => prev.map((l) => (l.id === id ? { ...l, status } : l)))
   }
 
   const deleteLead = async (id: string) => {
@@ -2121,31 +2214,45 @@ function ServiceLeadsPanel() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
     })
-    setLeads(prev => prev.filter(l => l.id !== id))
+    setLeads((prev) => prev.filter((l) => l.id !== id))
   }
 
-  const newLeads = leads.filter(l => l.status === 'new')
-  const contactedLeads = leads.filter(l => l.status === 'contacted')
-  const approvedLeads = leads.filter(l => l.status === 'approved')
-  const closedLeads = leads.filter(l => l.status === 'closed')
+  const newLeads = leads.filter((l) => l.status === 'new')
+  const contactedLeads = leads.filter((l) => l.status === 'contacted')
+  const approvedLeads = leads.filter((l) => l.status === 'approved')
+  const closedLeads = leads.filter((l) => l.status === 'closed')
 
   if (loading) {
     return (
-      <div className="text-center py-16">
-        <div className="animate-spin w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full mx-auto" />
+      <div className="py-16 text-center">
+        <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
       </div>
     )
   }
 
-  if (loadError) return <div role="alert" className="rounded-xl border border-amber-700 p-5 text-amber-300"><p>{loadError}</p><button onClick={() => loadLeads()} className="btn-secondary mt-3">Retry</button></div>
+  if (loadError)
+    return (
+      <div role="alert" className="rounded-xl border border-amber-700 p-5 text-amber-300">
+        <p>{loadError}</p>
+        <button onClick={() => loadLeads()} className="btn-secondary mt-3">
+          Retry
+        </button>
+      </div>
+    )
 
   if (leads.length === 0) {
     return (
-      <div className="text-center py-16">
-        <Bell className="w-16 h-16 text-dark-600 mx-auto mb-4" />
-        <h3 className="text-xl font-semibold text-white mb-2">No Service Inquiries Yet</h3>
-        <p className="text-dark-400 mb-4">When visitors ask about your services through the AI chatbot, their inquiries will appear here.</p>
-        <button onClick={() => loadLeads()} className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors text-sm">
+      <div className="py-16 text-center">
+        <Bell className="mx-auto mb-4 h-16 w-16 text-dark-600" />
+        <h3 className="mb-2 text-xl font-semibold text-white">No Service Inquiries Yet</h3>
+        <p className="mb-4 text-dark-400">
+          When visitors ask about your services through the AI chatbot, their inquiries will appear
+          here.
+        </p>
+        <button
+          onClick={() => loadLeads()}
+          className="rounded-lg bg-primary-600 px-4 py-2 text-sm text-white transition-colors hover:bg-primary-700"
+        >
           Refresh
         </button>
       </div>
@@ -2154,14 +2261,17 @@ function ServiceLeadsPanel() {
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
+      <div className="mb-6 flex items-center justify-between">
         <h2 className="text-2xl font-bold text-white">Service Inquiries</h2>
         <div className="flex items-center gap-3">
-          <button onClick={() => loadLeads()} className="px-3 py-1.5 bg-dark-700 text-dark-300 rounded-lg hover:text-white transition-colors text-sm">
+          <button
+            onClick={() => loadLeads()}
+            className="rounded-lg bg-dark-700 px-3 py-1.5 text-sm text-dark-300 transition-colors hover:text-white"
+          >
             Refresh
           </button>
           {newLeads.length > 0 && (
-            <span className="bg-red-500 text-white text-sm font-bold px-3 py-1 rounded-full">
+            <span className="rounded-full bg-red-500 px-3 py-1 text-sm font-bold text-white">
               {newLeads.length} New
             </span>
           )}
@@ -2171,25 +2281,30 @@ function ServiceLeadsPanel() {
       {/* New Leads */}
       {newLeads.length > 0 && (
         <div className="mb-8">
-          <h3 className="text-lg font-semibold text-yellow-400 mb-4 flex items-center gap-2">
-            <Bell className="w-5 h-5" /> New Inquiries
+          <h3 className="mb-4 flex items-center gap-2 text-lg font-semibold text-yellow-400">
+            <Bell className="h-5 w-5" /> New Inquiries
           </h3>
           <div className="space-y-4">
-            {newLeads.map(lead => (
-              <div key={lead.id} className="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-6">
-                <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
+            {newLeads.map((lead) => (
+              <div
+                key={lead.id}
+                className="rounded-xl border border-yellow-500/30 bg-yellow-500/10 p-6"
+              >
+                <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-start">
                   <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
+                    <div className="mb-2 flex items-center gap-3">
                       <h4 className="text-lg font-semibold text-white">{lead.name}</h4>
-                      <span className="text-xs bg-yellow-500 text-dark-900 px-2 py-0.5 rounded-full font-bold">NEW</span>
+                      <span className="rounded-full bg-yellow-500 px-2 py-0.5 text-xs font-bold text-dark-900">
+                        NEW
+                      </span>
                     </div>
-                    <div className="flex flex-wrap gap-4 text-sm text-dark-300 mb-3">
+                    <div className="mb-3 flex flex-wrap gap-4 text-sm text-dark-300">
                       {lead.email && (
                         <a
                           href={`mailto:${lead.email}`}
-                          className="flex items-center gap-1 hover:text-primary-300 transition-colors"
+                          className="flex items-center gap-1 transition-colors hover:text-primary-300"
                         >
-                          <Mail className="w-4 h-4" /> {lead.email}
+                          <Mail className="h-4 w-4" /> {lead.email}
                         </a>
                       )}
                       {lead.phone && leadWhatsAppHref(lead.phone, lead.name) && (
@@ -2197,13 +2312,18 @@ function ServiceLeadsPanel() {
                           href={leadWhatsAppHref(lead.phone, lead.name) || '#'}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="flex items-center gap-1 text-green-400 hover:text-green-300 transition-colors"
+                          className="flex items-center gap-1 text-green-400 transition-colors hover:text-green-300"
                         >
-                          <MessageCircle className="w-4 h-4" /> {lead.phone}
+                          <MessageCircle className="h-4 w-4" /> {lead.phone}
                         </a>
                       )}
-                      <span className="flex items-center gap-1"><Settings className="w-4 h-4" /> {lead.service}</span>
-                      <span className="flex items-center gap-1"><Clock className="w-4 h-4" /> {new Date(lead.submittedAt).toLocaleDateString()}</span>
+                      <span className="flex items-center gap-1">
+                        <Settings className="h-4 w-4" /> {lead.service}
+                      </span>
+                      <span className="flex items-center gap-1">
+                        <Clock className="h-4 w-4" />{' '}
+                        {new Date(lead.submittedAt).toLocaleDateString()}
+                      </span>
                     </div>
                     <p className="text-dark-300">{lead.details}</p>
                   </div>
@@ -2211,9 +2331,9 @@ function ServiceLeadsPanel() {
                     {lead.email && (
                       <a
                         href={`mailto:${lead.email}?subject=Re: ${lead.service} Inquiry&body=Hi ${lead.name},%0D%0A%0D%0AThank you for your interest in my ${lead.service} services.%0D%0A%0D%0ABest regards,%0D%0AEmmanuel Inambao`}
-                        className="px-3 py-2 bg-primary-600 text-white rounded-lg text-sm font-medium hover:bg-primary-500 transition-colors flex items-center gap-1"
+                        className="flex items-center gap-1 rounded-lg bg-primary-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-primary-500"
                       >
-                        <Mail className="w-4 h-4" /> Email
+                        <Mail className="h-4 w-4" /> Email
                       </a>
                     )}
                     {lead.phone && leadWhatsAppHref(lead.phone, lead.name) && (
@@ -2221,24 +2341,24 @@ function ServiceLeadsPanel() {
                         href={leadWhatsAppHref(lead.phone, lead.name) || '#'}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="px-3 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-500 transition-colors flex items-center gap-1"
+                        className="flex items-center gap-1 rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-green-500"
                       >
-                        <MessageCircle className="w-4 h-4" /> WhatsApp
+                        <MessageCircle className="h-4 w-4" /> WhatsApp
                       </a>
                     )}
                     {/quotation/i.test(lead.service) ? (
                       <button
                         onClick={() => updateLeadStatus(lead.id, 'approved')}
-                        className="px-3 py-2 bg-emerald-600 text-white rounded-lg text-sm font-medium hover:bg-emerald-500 transition-colors flex items-center gap-1"
+                        className="flex items-center gap-1 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-emerald-500"
                       >
-                        <Check className="w-4 h-4" /> Approve Quote
+                        <Check className="h-4 w-4" /> Approve Quote
                       </button>
                     ) : (
                       <button
                         onClick={() => updateLeadStatus(lead.id, 'contacted')}
-                        className="px-3 py-2 bg-green-600 text-white rounded-lg text-sm font-medium hover:bg-green-500 transition-colors flex items-center gap-1"
+                        className="flex items-center gap-1 rounded-lg bg-green-600 px-3 py-2 text-sm font-medium text-white transition-colors hover:bg-green-500"
                       >
-                        <Check className="w-4 h-4" /> Contacted
+                        <Check className="h-4 w-4" /> Contacted
                       </button>
                     )}
                   </div>
@@ -2252,16 +2372,23 @@ function ServiceLeadsPanel() {
       {/* Contacted Leads */}
       {contactedLeads.length > 0 && (
         <div className="mb-8">
-          <h3 className="text-lg font-semibold text-green-400 mb-4">Contacted ({contactedLeads.length})</h3>
+          <h3 className="mb-4 text-lg font-semibold text-green-400">
+            Contacted ({contactedLeads.length})
+          </h3>
           <div className="space-y-3">
-            {contactedLeads.map(lead => (
-              <div key={lead.id} className="bg-dark-800/50 border border-dark-700 rounded-xl p-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {contactedLeads.map((lead) => (
+              <div key={lead.id} className="rounded-xl border border-dark-700 bg-dark-800/50 p-4">
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                   <div>
-                    <p className="text-white font-medium">{lead.name} — <span className="text-dark-400">{lead.service}</span></p>
-                    <div className="mt-1 flex flex-wrap items-center gap-3 text-dark-400 text-sm">
+                    <p className="font-medium text-white">
+                      {lead.name} — <span className="text-dark-400">{lead.service}</span>
+                    </p>
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-dark-400">
                       {lead.email && (
-                        <a href={`mailto:${lead.email}`} className="hover:text-primary-300 transition-colors">
+                        <a
+                          href={`mailto:${lead.email}`}
+                          className="transition-colors hover:text-primary-300"
+                        >
                           {lead.email}
                         </a>
                       )}
@@ -2270,9 +2397,9 @@ function ServiceLeadsPanel() {
                           href={leadWhatsAppHref(lead.phone, lead.name) || '#'}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-green-400 hover:text-green-300 transition-colors"
+                          className="inline-flex items-center gap-1 text-green-400 transition-colors hover:text-green-300"
                         >
-                          <MessageCircle className="w-3.5 h-3.5" /> {lead.phone}
+                          <MessageCircle className="h-3.5 w-3.5" /> {lead.phone}
                         </a>
                       )}
                       <span>· {new Date(lead.submittedAt).toLocaleDateString()}</span>
@@ -2281,15 +2408,15 @@ function ServiceLeadsPanel() {
                   <div className="flex gap-2">
                     <button
                       onClick={() => updateLeadStatus(lead.id, 'closed')}
-                      className="px-3 py-1.5 bg-dark-700 text-dark-300 rounded-lg text-sm hover:bg-dark-600 transition-colors"
+                      className="rounded-lg bg-dark-700 px-3 py-1.5 text-sm text-dark-300 transition-colors hover:bg-dark-600"
                     >
                       Close
                     </button>
                     <button
                       onClick={() => deleteLead(lead.id)}
-                      className="px-3 py-1.5 bg-red-600/20 text-red-400 rounded-lg text-sm hover:bg-red-600/30 transition-colors"
+                      className="rounded-lg bg-red-600/20 px-3 py-1.5 text-sm text-red-400 transition-colors hover:bg-red-600/30"
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -2302,20 +2429,26 @@ function ServiceLeadsPanel() {
       {/* Approved Quotations */}
       {approvedLeads.length > 0 && (
         <div className="mb-8">
-          <h3 className="text-lg font-semibold text-emerald-400 mb-4">
+          <h3 className="mb-4 text-lg font-semibold text-emerald-400">
             Approved Quotations ({approvedLeads.length})
           </h3>
           <div className="space-y-3">
-            {approvedLeads.map(lead => (
-              <div key={lead.id} className="bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            {approvedLeads.map((lead) => (
+              <div
+                key={lead.id}
+                className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 p-4"
+              >
+                <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center">
                   <div>
-                    <p className="text-white font-medium">
+                    <p className="font-medium text-white">
                       {lead.name} — <span className="text-emerald-300">{lead.service}</span>
                     </p>
-                    <div className="mt-1 flex flex-wrap items-center gap-3 text-dark-400 text-sm">
+                    <div className="mt-1 flex flex-wrap items-center gap-3 text-sm text-dark-400">
                       {lead.email && (
-                        <a href={`mailto:${lead.email}`} className="hover:text-primary-300 transition-colors">
+                        <a
+                          href={`mailto:${lead.email}`}
+                          className="transition-colors hover:text-primary-300"
+                        >
                           {lead.email}
                         </a>
                       )}
@@ -2324,9 +2457,9 @@ function ServiceLeadsPanel() {
                           href={leadWhatsAppHref(lead.phone, lead.name) || '#'}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-green-400 hover:text-green-300 transition-colors"
+                          className="inline-flex items-center gap-1 text-green-400 transition-colors hover:text-green-300"
                         >
-                          <MessageCircle className="w-3.5 h-3.5" /> {lead.phone}
+                          <MessageCircle className="h-3.5 w-3.5" /> {lead.phone}
                         </a>
                       )}
                       <span>· {new Date(lead.submittedAt).toLocaleDateString()}</span>
@@ -2335,16 +2468,16 @@ function ServiceLeadsPanel() {
                   <div className="flex gap-2">
                     <button
                       onClick={() => updateLeadStatus(lead.id, 'closed')}
-                      className="px-3 py-1.5 bg-dark-700 text-dark-300 rounded-lg text-sm hover:bg-dark-600 transition-colors"
+                      className="rounded-lg bg-dark-700 px-3 py-1.5 text-sm text-dark-300 transition-colors hover:bg-dark-600"
                     >
                       Archive
                     </button>
                     <button
                       onClick={() => deleteLead(lead.id)}
-                      className="px-3 py-1.5 bg-red-600/20 text-red-400 rounded-lg text-sm hover:bg-red-600/30 transition-colors"
+                      className="rounded-lg bg-red-600/20 px-3 py-1.5 text-sm text-red-400 transition-colors hover:bg-red-600/30"
                       aria-label={`Delete ${lead.name} quotation`}
                     >
-                      <Trash2 className="w-4 h-4" />
+                      <Trash2 className="h-4 w-4" />
                     </button>
                   </div>
                 </div>
@@ -2357,29 +2490,37 @@ function ServiceLeadsPanel() {
       {/* Closed Leads */}
       {closedLeads.length > 0 && (
         <div>
-          <h3 className="text-lg font-semibold text-dark-500 mb-4">Closed ({closedLeads.length})</h3>
+          <h3 className="mb-4 text-lg font-semibold text-dark-500">
+            Closed ({closedLeads.length})
+          </h3>
           <div className="space-y-2">
-            {closedLeads.map(lead => (
-              <div key={lead.id} className="bg-dark-800/30 border border-dark-800 rounded-lg p-3 opacity-60">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2 text-dark-400 text-sm">
-                    <span>{lead.name} — {lead.service} · {new Date(lead.submittedAt).toLocaleDateString()}</span>
+            {closedLeads.map((lead) => (
+              <div
+                key={lead.id}
+                className="rounded-lg border border-dark-800 bg-dark-800/30 p-3 opacity-60"
+              >
+                <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                  <div className="flex flex-wrap items-center gap-2 text-sm text-dark-400">
+                    <span>
+                      {lead.name} — {lead.service} ·{' '}
+                      {new Date(lead.submittedAt).toLocaleDateString()}
+                    </span>
                     {lead.phone && leadWhatsAppHref(lead.phone, lead.name) && (
                       <a
                         href={leadWhatsAppHref(lead.phone, lead.name) || '#'}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 text-green-400 hover:text-green-300 transition-colors"
+                        className="inline-flex items-center gap-1 text-green-400 transition-colors hover:text-green-300"
                       >
-                        <MessageCircle className="w-3.5 h-3.5" /> {lead.phone}
+                        <MessageCircle className="h-3.5 w-3.5" /> {lead.phone}
                       </a>
                     )}
                   </div>
                   <button
                     onClick={() => deleteLead(lead.id)}
-                    className="text-dark-600 hover:text-red-400 transition-colors"
+                    className="text-dark-600 transition-colors hover:text-red-400"
                   >
-                    <Trash2 className="w-4 h-4" />
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -2414,8 +2555,8 @@ function BookingsPanel() {
   const loadBookings = (silent = false) => {
     if (!silent) setLoading(true)
     fetch('/api/booking')
-      .then(r => r.json())
-      .then(data => setBookings(data.bookings || []))
+      .then((r) => r.json())
+      .then((data) => setBookings(data.bookings || []))
       .catch(() => setBookings([]))
       .finally(() => {
         if (!silent) setLoading(false)
@@ -2448,7 +2589,7 @@ function BookingsPanel() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id, status }),
     })
-    setBookings(prev => prev.map(b => b.id === id ? { ...b, status } : b))
+    setBookings((prev) => prev.map((b) => (b.id === id ? { ...b, status } : b)))
   }
 
   const deleteBooking = async (id: string) => {
@@ -2457,28 +2598,33 @@ function BookingsPanel() {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ id }),
     })
-    setBookings(prev => prev.filter(b => b.id !== id))
+    setBookings((prev) => prev.filter((b) => b.id !== id))
   }
 
-  const pending = bookings.filter(b => b.status === 'pending')
-  const confirmed = bookings.filter(b => b.status === 'confirmed')
-  const cancelled = bookings.filter(b => b.status === 'cancelled')
+  const pending = bookings.filter((b) => b.status === 'pending')
+  const confirmed = bookings.filter((b) => b.status === 'confirmed')
+  const cancelled = bookings.filter((b) => b.status === 'cancelled')
 
   if (loading) {
     return (
-      <div className="text-center py-16">
-        <div className="animate-spin w-8 h-8 border-2 border-primary-500 border-t-transparent rounded-full mx-auto" />
+      <div className="py-16 text-center">
+        <div className="mx-auto h-8 w-8 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
       </div>
     )
   }
 
   if (bookings.length === 0) {
     return (
-      <div className="text-center py-16">
-        <Calendar className="w-16 h-16 text-dark-600 mx-auto mb-4" />
-        <h3 className="text-xl font-semibold text-white mb-2">No Bookings Yet</h3>
-        <p className="text-dark-400 mb-4">When visitors book a meeting via the AI chatbot or booking form, they will appear here.</p>
-        <button onClick={() => loadBookings()} className="px-4 py-2 bg-primary-600 text-white rounded-lg hover:bg-primary-700 transition-colors text-sm">
+      <div className="py-16 text-center">
+        <Calendar className="mx-auto mb-4 h-16 w-16 text-dark-600" />
+        <h3 className="mb-2 text-xl font-semibold text-white">No Bookings Yet</h3>
+        <p className="mb-4 text-dark-400">
+          When visitors book a meeting via the AI chatbot or booking form, they will appear here.
+        </p>
+        <button
+          onClick={() => loadBookings()}
+          className="rounded-lg bg-primary-600 px-4 py-2 text-sm text-white transition-colors hover:bg-primary-700"
+        >
           Refresh
         </button>
       </div>
@@ -2486,44 +2632,71 @@ function BookingsPanel() {
   }
 
   const BookingCard = ({ booking }: { booking: Booking }) => (
-    <div className={`bg-dark-900/50 border rounded-xl p-4 sm:p-5 ${
-      booking.status === 'pending' ? 'border-yellow-500/40' :
-      booking.status === 'confirmed' ? 'border-green-500/40' : 'border-dark-700'
-    }`}>
-      <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
-        <div className="flex-1 min-w-0">
-          <div className="flex flex-wrap items-center gap-2 mb-2">
+    <div
+      className={`rounded-xl border bg-dark-900/50 p-4 sm:p-5 ${
+        booking.status === 'pending'
+          ? 'border-yellow-500/40'
+          : booking.status === 'confirmed'
+            ? 'border-green-500/40'
+            : 'border-dark-700'
+      }`}
+    >
+      <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+        <div className="min-w-0 flex-1">
+          <div className="mb-2 flex flex-wrap items-center gap-2">
             <p className="font-semibold text-white">{booking.name}</p>
-            <span className={`text-xs px-2 py-0.5 rounded-full font-medium ${
-              booking.status === 'pending' ? 'bg-yellow-500/20 text-yellow-400' :
-              booking.status === 'confirmed' ? 'bg-green-500/20 text-green-400' :
-              'bg-dark-700 text-dark-400'
-            }`}>
+            <span
+              className={`rounded-full px-2 py-0.5 text-xs font-medium ${
+                booking.status === 'pending'
+                  ? 'bg-yellow-500/20 text-yellow-400'
+                  : booking.status === 'confirmed'
+                    ? 'bg-green-500/20 text-green-400'
+                    : 'bg-dark-700 text-dark-400'
+              }`}
+            >
               {booking.status.toUpperCase()}
             </span>
-            <span className="text-xs px-2 py-0.5 rounded-full bg-dark-800 text-dark-400">
+            <span className="rounded-full bg-dark-800 px-2 py-0.5 text-xs text-dark-400">
               via {booking.source}
             </span>
           </div>
           <div className="space-y-1 text-sm text-dark-300">
-            <p className="flex items-center gap-2"><Mail className="w-3.5 h-3.5 text-dark-500 flex-shrink-0" />{booking.email}</p>
-            {booking.phone && <p className="flex items-center gap-2"><Bell className="w-3.5 h-3.5 text-dark-500 flex-shrink-0" />{booking.phone}</p>}
-            <p className="flex items-center gap-2"><Calendar className="w-3.5 h-3.5 text-dark-500 flex-shrink-0" />{booking.date} at {booking.time} · {booking.duration} min · {booking.timezone}</p>
-            {booking.topic && <p className="flex items-center gap-2"><Clock className="w-3.5 h-3.5 text-dark-500 flex-shrink-0" />{booking.topic}</p>}
-            <p className="text-dark-500 text-xs">Received: {new Date(booking.submittedAt).toLocaleString()}</p>
+            <p className="flex items-center gap-2">
+              <Mail className="h-3.5 w-3.5 flex-shrink-0 text-dark-500" />
+              {booking.email}
+            </p>
+            {booking.phone && (
+              <p className="flex items-center gap-2">
+                <Bell className="h-3.5 w-3.5 flex-shrink-0 text-dark-500" />
+                {booking.phone}
+              </p>
+            )}
+            <p className="flex items-center gap-2">
+              <Calendar className="h-3.5 w-3.5 flex-shrink-0 text-dark-500" />
+              {booking.date} at {booking.time} · {booking.duration} min · {booking.timezone}
+            </p>
+            {booking.topic && (
+              <p className="flex items-center gap-2">
+                <Clock className="h-3.5 w-3.5 flex-shrink-0 text-dark-500" />
+                {booking.topic}
+              </p>
+            )}
+            <p className="text-xs text-dark-500">
+              Received: {new Date(booking.submittedAt).toLocaleString()}
+            </p>
           </div>
         </div>
         <div className="flex flex-wrap gap-2">
           <a
             href={`mailto:${booking.email}?subject=Your booking on ${booking.date} at ${booking.time}&body=Hi ${booking.name},%0A%0AThank you for booking a meeting!`}
-            className="px-3 py-1.5 bg-primary-600/20 text-primary-400 rounded-lg text-sm hover:bg-primary-600/30 transition-colors flex items-center gap-1"
+            className="flex items-center gap-1 rounded-lg bg-primary-600/20 px-3 py-1.5 text-sm text-primary-400 transition-colors hover:bg-primary-600/30"
           >
-            <Mail className="w-3.5 h-3.5" /> Reply
+            <Mail className="h-3.5 w-3.5" /> Reply
           </a>
           {booking.status === 'pending' && (
             <button
               onClick={() => updateStatus(booking.id, 'confirmed')}
-              className="px-3 py-1.5 bg-green-600/20 text-green-400 rounded-lg text-sm hover:bg-green-600/30 transition-colors"
+              className="rounded-lg bg-green-600/20 px-3 py-1.5 text-sm text-green-400 transition-colors hover:bg-green-600/30"
             >
               Confirm
             </button>
@@ -2531,16 +2704,16 @@ function BookingsPanel() {
           {booking.status !== 'cancelled' && (
             <button
               onClick={() => updateStatus(booking.id, 'cancelled')}
-              className="px-3 py-1.5 bg-dark-700 text-dark-400 rounded-lg text-sm hover:bg-dark-600 transition-colors"
+              className="rounded-lg bg-dark-700 px-3 py-1.5 text-sm text-dark-400 transition-colors hover:bg-dark-600"
             >
               Cancel
             </button>
           )}
           <button
             onClick={() => deleteBooking(booking.id)}
-            className="px-3 py-1.5 bg-red-600/20 text-red-400 rounded-lg text-sm hover:bg-red-600/30 transition-colors"
+            className="rounded-lg bg-red-600/20 px-3 py-1.5 text-sm text-red-400 transition-colors hover:bg-red-600/30"
           >
-            <Trash2 className="w-4 h-4" />
+            <Trash2 className="h-4 w-4" />
           </button>
         </div>
       </div>
@@ -2551,37 +2724,55 @@ function BookingsPanel() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <h2 className="text-2xl font-bold text-white">Meeting Bookings</h2>
-        <span className="text-sm text-dark-400">{bookings.length} total · {pending.length} pending</span>
+        <span className="text-sm text-dark-400">
+          {bookings.length} total · {pending.length} pending
+        </span>
       </div>
 
       {pending.length > 0 && (
         <div>
-          <h3 className="text-lg font-semibold text-yellow-400 mb-4">Pending ({pending.length})</h3>
+          <h3 className="mb-4 text-lg font-semibold text-yellow-400">Pending ({pending.length})</h3>
           <div className="space-y-3">
-            {pending.map(b => <BookingCard key={b.id} booking={b} />)}
+            {pending.map((b) => (
+              <BookingCard key={b.id} booking={b} />
+            ))}
           </div>
         </div>
       )}
 
       {confirmed.length > 0 && (
         <div>
-          <h3 className="text-lg font-semibold text-green-400 mb-4">Confirmed ({confirmed.length})</h3>
+          <h3 className="mb-4 text-lg font-semibold text-green-400">
+            Confirmed ({confirmed.length})
+          </h3>
           <div className="space-y-3">
-            {confirmed.map(b => <BookingCard key={b.id} booking={b} />)}
+            {confirmed.map((b) => (
+              <BookingCard key={b.id} booking={b} />
+            ))}
           </div>
         </div>
       )}
 
       {cancelled.length > 0 && (
         <div>
-          <h3 className="text-lg font-semibold text-dark-500 mb-4">Cancelled ({cancelled.length})</h3>
+          <h3 className="mb-4 text-lg font-semibold text-dark-500">
+            Cancelled ({cancelled.length})
+          </h3>
           <div className="space-y-2">
-            {cancelled.map(b => (
-              <div key={b.id} className="bg-dark-800/30 border border-dark-800 rounded-lg p-3 opacity-60">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                  <p className="text-dark-400 text-sm">{b.name} — {b.date} at {b.time} · {new Date(b.submittedAt).toLocaleDateString()}</p>
-                  <button onClick={() => deleteBooking(b.id)} className="text-dark-600 hover:text-red-400 transition-colors">
-                    <Trash2 className="w-4 h-4" />
+            {cancelled.map((b) => (
+              <div
+                key={b.id}
+                className="rounded-lg border border-dark-800 bg-dark-800/30 p-3 opacity-60"
+              >
+                <div className="flex flex-col justify-between gap-2 sm:flex-row sm:items-center">
+                  <p className="text-sm text-dark-400">
+                    {b.name} — {b.date} at {b.time} · {new Date(b.submittedAt).toLocaleDateString()}
+                  </p>
+                  <button
+                    onClick={() => deleteBooking(b.id)}
+                    className="text-dark-600 transition-colors hover:text-red-400"
+                  >
+                    <Trash2 className="h-4 w-4" />
                   </button>
                 </div>
               </div>
@@ -2615,34 +2806,44 @@ function AnalyticsPanel() {
   const load = (d: number) => {
     setLoading(true)
     fetch(`/api/analytics?days=${d}`)
-      .then(r => r.json())
-      .then(data => setVisits(data.visits || []))
+      .then((r) => r.json())
+      .then((data) => setVisits(data.visits || []))
       .catch(() => setVisits([]))
       .finally(() => setLoading(false))
   }
 
-  useEffect(() => { load(days) }, [days])
+  useEffect(() => {
+    load(days)
+  }, [days])
 
-  const uniqueSessions = new Set(visits.map(v => v.sessionId)).size
+  const uniqueSessions = new Set(visits.map((v) => v.sessionId)).size
   const today = new Date().toISOString().split('T')[0]
-  const todayVisits = visits.filter(v => v.timestamp.startsWith(today)).length
+  const todayVisits = visits.filter((v) => v.timestamp.startsWith(today)).length
 
   const dailyMap: Record<string, number> = {}
   for (let i = 0; i < days; i++) {
-    const d = new Date(); d.setDate(d.getDate() - i)
+    const d = new Date()
+    d.setDate(d.getDate() - i)
     dailyMap[d.toISOString().split('T')[0]] = 0
   }
-  visits.forEach(v => {
+  visits.forEach((v) => {
     const day = v.timestamp.split('T')[0]
     if (day in dailyMap) dailyMap[day] = (dailyMap[day] || 0) + 1
   })
-  const dailyData = Object.entries(dailyMap).sort(([a], [b]) => a.localeCompare(b)).map(([date, count]) => ({ date, count }))
-  const maxDaily = Math.max(...dailyData.map(d => d.count), 1)
+  const dailyData = Object.entries(dailyMap)
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([date, count]) => ({ date, count }))
+  const maxDaily = Math.max(...dailyData.map((d) => d.count), 1)
 
   function topN(field: keyof Visit, n = 5) {
     const counts: Record<string, number> = {}
-    visits.forEach(v => { const val = v[field] as string; counts[val] = (counts[val] || 0) + 1 })
-    return Object.entries(counts).sort(([, a], [, b]) => b - a).slice(0, n)
+    visits.forEach((v) => {
+      const val = v[field] as string
+      counts[val] = (counts[val] || 0) + 1
+    })
+    return Object.entries(counts)
+      .sort(([, a], [, b]) => b - a)
+      .slice(0, n)
   }
 
   const topPages = topN('page')
@@ -2651,46 +2852,68 @@ function AnalyticsPanel() {
   const deviceCounts = topN('device')
   const deviceIcons: Record<string, string> = { desktop: '🖥️', mobile: '📱', tablet: '📟' }
   const countryFlags: Record<string, string> = {
-    ZM: '🇿🇲', US: '🇺🇸', GB: '🇬🇧', ZA: '🇿🇦', NG: '🇳🇬', IN: '🇮🇳',
-    DE: '🇩🇪', FR: '🇫🇷', KE: '🇰🇪', CA: '🇨🇦', AU: '🇦🇺', Unknown: '🌍',
+    ZM: '🇿🇲',
+    US: '🇺🇸',
+    GB: '🇬🇧',
+    ZA: '🇿🇦',
+    NG: '🇳🇬',
+    IN: '🇮🇳',
+    DE: '🇩🇪',
+    FR: '🇫🇷',
+    KE: '🇰🇪',
+    CA: '🇨🇦',
+    AU: '🇦🇺',
+    Unknown: '🌍',
   }
 
-  if (loading) return (
-    <div className="text-center py-20">
-      <div className="animate-spin w-10 h-10 border-2 border-primary-500 border-t-transparent rounded-full mx-auto mb-4" />
-      <p className="text-dark-400">Loading analytics...</p>
-    </div>
-  )
+  if (loading)
+    return (
+      <div className="py-20 text-center">
+        <div className="mx-auto mb-4 h-10 w-10 animate-spin rounded-full border-2 border-primary-500 border-t-transparent" />
+        <p className="text-dark-400">Loading analytics...</p>
+      </div>
+    )
 
   return (
     <div>
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
+      <div className="mb-8 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <div>
           <h2 className="text-2xl font-bold text-white">Visitor Analytics</h2>
-          <p className="text-dark-400 text-sm mt-1">Who is visiting your portfolio</p>
+          <p className="mt-1 text-sm text-dark-400">Who is visiting your portfolio</p>
         </div>
         <div className="flex items-center gap-2">
-          {[7, 14, 30].map(d => (
-            <button key={d} onClick={() => setDays(d)}
-              className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${days === d ? 'bg-primary-600 text-white' : 'bg-dark-800 text-dark-300 hover:text-white'}`}>
+          {[7, 14, 30].map((d) => (
+            <button
+              key={d}
+              onClick={() => setDays(d)}
+              className={`rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${days === d ? 'bg-primary-600 text-white' : 'bg-dark-800 text-dark-300 hover:text-white'}`}
+            >
               {d}d
             </button>
           ))}
-          <button onClick={() => load(days)} className="ml-2 p-1.5 bg-dark-800 text-dark-300 rounded-lg hover:text-white transition-colors">
-            <RefreshCw className="w-4 h-4" />
+          <button
+            onClick={() => load(days)}
+            className="ml-2 rounded-lg bg-dark-800 p-1.5 text-dark-300 transition-colors hover:text-white"
+          >
+            <RefreshCw className="h-4 w-4" />
           </button>
         </div>
       </div>
 
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
+      <div className="mb-8 grid grid-cols-2 gap-4 lg:grid-cols-4">
         {[
           { label: 'Total Visits', value: visits.length, sub: `Last ${days} days`, icon: '👁️' },
           { label: 'Today', value: todayVisits, sub: 'Visits today', icon: '📅' },
           { label: 'Unique Visitors', value: uniqueSessions, sub: 'By session', icon: '👤' },
-          { label: 'Countries', value: new Set(visits.map(v => v.country)).size, sub: 'Reached', icon: '🌍' },
-        ].map(card => (
-          <div key={card.label} className="bg-dark-900/60 border border-dark-700 rounded-xl p-4">
-            <div className="text-2xl mb-1">{card.icon}</div>
+          {
+            label: 'Countries',
+            value: new Set(visits.map((v) => v.country)).size,
+            sub: 'Reached',
+            icon: '🌍',
+          },
+        ].map((card) => (
+          <div key={card.label} className="rounded-xl border border-dark-700 bg-dark-900/60 p-4">
+            <div className="mb-1 text-2xl">{card.icon}</div>
             <div className="text-2xl font-bold text-white">{card.value}</div>
             <div className="text-sm font-medium text-dark-200">{card.label}</div>
             <div className="text-xs text-dark-500">{card.sub}</div>
@@ -2698,127 +2921,170 @@ function AnalyticsPanel() {
         ))}
       </div>
 
-      <div className="bg-dark-900/60 border border-dark-700 rounded-xl p-6 mb-8">
-        <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2">
-          <BarChart2 className="w-5 h-5 text-primary-400" /> Visits Per Day
+      <div className="mb-8 rounded-xl border border-dark-700 bg-dark-900/60 p-6">
+        <h3 className="mb-4 flex items-center gap-2 text-base font-semibold text-white">
+          <BarChart2 className="h-5 w-5 text-primary-400" /> Visits Per Day
         </h3>
-        <div className="flex items-end gap-1 h-32">
+        <div className="flex h-32 items-end gap-1">
           {dailyData.map(({ date, count }) => (
-            <div key={date} className="flex-1 flex flex-col items-center gap-1 group">
-              <div className="text-xs text-dark-500 opacity-0 group-hover:opacity-100 transition-opacity">{count}</div>
-              <div className="w-full bg-primary-600/80 hover:bg-primary-500 rounded-t transition-colors cursor-default"
-                style={{ height: `${Math.max((count / maxDaily) * 100, 4)}%` }} />
-              <div className="text-dark-600" style={{ fontSize: '9px' }}>{date.slice(5)}</div>
+            <div key={date} className="group flex flex-1 flex-col items-center gap-1">
+              <div className="text-xs text-dark-500 opacity-0 transition-opacity group-hover:opacity-100">
+                {count}
+              </div>
+              <div
+                className="w-full cursor-default rounded-t bg-primary-600/80 transition-colors hover:bg-primary-500"
+                style={{ height: `${Math.max((count / maxDaily) * 100, 4)}%` }}
+              />
+              <div className="text-dark-600" style={{ fontSize: '9px' }}>
+                {date.slice(5)}
+              </div>
             </div>
           ))}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
-        <div className="bg-dark-900/60 border border-dark-700 rounded-xl p-5">
-          <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2"><FileText className="w-4 h-4 text-blue-400" /> Top Pages</h3>
+      <div className="mb-8 grid grid-cols-1 gap-6 md:grid-cols-2">
+        <div className="rounded-xl border border-dark-700 bg-dark-900/60 p-5">
+          <h3 className="mb-4 flex items-center gap-2 text-base font-semibold text-white">
+            <FileText className="h-4 w-4 text-blue-400" /> Top Pages
+          </h3>
           <div className="space-y-3">
-            {topPages.length === 0 && <p className="text-dark-500 text-sm">No data yet</p>}
+            {topPages.length === 0 && <p className="text-sm text-dark-500">No data yet</p>}
             {topPages.map(([key, count]) => (
               <div key={key} className="flex items-center gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm text-dark-200 truncate">{key || '/'}</div>
-                  <div className="h-1.5 bg-dark-700 rounded-full mt-1">
-                    <div className="h-full bg-blue-500 rounded-full" style={{ width: `${visits.length ? (count / visits.length) * 100 : 0}%` }} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm text-dark-200">{key || '/'}</div>
+                  <div className="mt-1 h-1.5 rounded-full bg-dark-700">
+                    <div
+                      className="h-full rounded-full bg-blue-500"
+                      style={{ width: `${visits.length ? (count / visits.length) * 100 : 0}%` }}
+                    />
                   </div>
                 </div>
-                <span className="text-sm font-medium text-white shrink-0">{count}</span>
+                <span className="shrink-0 text-sm font-medium text-white">{count}</span>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="bg-dark-900/60 border border-dark-700 rounded-xl p-5">
-          <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2"><Globe className="w-4 h-4 text-green-400" /> Top Countries</h3>
+        <div className="rounded-xl border border-dark-700 bg-dark-900/60 p-5">
+          <h3 className="mb-4 flex items-center gap-2 text-base font-semibold text-white">
+            <Globe className="h-4 w-4 text-green-400" /> Top Countries
+          </h3>
           <div className="space-y-3">
-            {topCountries.length === 0 && <p className="text-dark-500 text-sm">No data yet</p>}
+            {topCountries.length === 0 && <p className="text-sm text-dark-500">No data yet</p>}
             {topCountries.map(([key, count]) => (
               <div key={key} className="flex items-center gap-3">
-                <span className="text-base shrink-0">{countryFlags[key] || '🌍'}</span>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm text-dark-200 truncate">{key}</div>
-                  <div className="h-1.5 bg-dark-700 rounded-full mt-1">
-                    <div className="h-full bg-green-500 rounded-full" style={{ width: `${visits.length ? (count / visits.length) * 100 : 0}%` }} />
+                <span className="shrink-0 text-base">{countryFlags[key] || '🌍'}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm text-dark-200">{key}</div>
+                  <div className="mt-1 h-1.5 rounded-full bg-dark-700">
+                    <div
+                      className="h-full rounded-full bg-green-500"
+                      style={{ width: `${visits.length ? (count / visits.length) * 100 : 0}%` }}
+                    />
                   </div>
                 </div>
-                <span className="text-sm font-medium text-white shrink-0">{count}</span>
+                <span className="shrink-0 text-sm font-medium text-white">{count}</span>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="bg-dark-900/60 border border-dark-700 rounded-xl p-5">
-          <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2"><ExternalLink className="w-4 h-4 text-yellow-400" /> Traffic Sources</h3>
+        <div className="rounded-xl border border-dark-700 bg-dark-900/60 p-5">
+          <h3 className="mb-4 flex items-center gap-2 text-base font-semibold text-white">
+            <ExternalLink className="h-4 w-4 text-yellow-400" /> Traffic Sources
+          </h3>
           <div className="space-y-3">
-            {topReferrers.length === 0 && <p className="text-dark-500 text-sm">No data yet</p>}
+            {topReferrers.length === 0 && <p className="text-sm text-dark-500">No data yet</p>}
             {topReferrers.map(([key, count]) => (
               <div key={key} className="flex items-center gap-3">
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm text-dark-200 truncate">{key}</div>
-                  <div className="h-1.5 bg-dark-700 rounded-full mt-1">
-                    <div className="h-full bg-yellow-500 rounded-full" style={{ width: `${visits.length ? (count / visits.length) * 100 : 0}%` }} />
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm text-dark-200">{key}</div>
+                  <div className="mt-1 h-1.5 rounded-full bg-dark-700">
+                    <div
+                      className="h-full rounded-full bg-yellow-500"
+                      style={{ width: `${visits.length ? (count / visits.length) * 100 : 0}%` }}
+                    />
                   </div>
                 </div>
-                <span className="text-sm font-medium text-white shrink-0">{count}</span>
+                <span className="shrink-0 text-sm font-medium text-white">{count}</span>
               </div>
             ))}
           </div>
         </div>
 
-        <div className="bg-dark-900/60 border border-dark-700 rounded-xl p-5">
-          <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2"><Monitor className="w-4 h-4 text-purple-400" /> Devices</h3>
+        <div className="rounded-xl border border-dark-700 bg-dark-900/60 p-5">
+          <h3 className="mb-4 flex items-center gap-2 text-base font-semibold text-white">
+            <Monitor className="h-4 w-4 text-purple-400" /> Devices
+          </h3>
           <div className="space-y-3">
-            {deviceCounts.length === 0 && <p className="text-dark-500 text-sm">No data yet</p>}
+            {deviceCounts.length === 0 && <p className="text-sm text-dark-500">No data yet</p>}
             {deviceCounts.map(([key, count]) => (
               <div key={key} className="flex items-center gap-3">
-                <span className="text-base shrink-0">{deviceIcons[key] || '💻'}</span>
-                <div className="flex-1 min-w-0">
-                  <div className="text-sm text-dark-200 capitalize">{key}</div>
-                  <div className="h-1.5 bg-dark-700 rounded-full mt-1">
-                    <div className="h-full bg-purple-500 rounded-full" style={{ width: `${visits.length ? (count / visits.length) * 100 : 0}%` }} />
+                <span className="shrink-0 text-base">{deviceIcons[key] || '💻'}</span>
+                <div className="min-w-0 flex-1">
+                  <div className="text-sm capitalize text-dark-200">{key}</div>
+                  <div className="mt-1 h-1.5 rounded-full bg-dark-700">
+                    <div
+                      className="h-full rounded-full bg-purple-500"
+                      style={{ width: `${visits.length ? (count / visits.length) * 100 : 0}%` }}
+                    />
                   </div>
                 </div>
-                <span className="text-sm font-medium text-white shrink-0">{count}</span>
+                <span className="shrink-0 text-sm font-medium text-white">{count}</span>
               </div>
             ))}
           </div>
         </div>
       </div>
 
-      <div className="bg-dark-900/60 border border-dark-700 rounded-xl p-5">
-        <h3 className="text-base font-semibold text-white mb-4 flex items-center gap-2">
-          <Clock className="w-4 h-4 text-primary-400" /> Recent Visitors
+      <div className="rounded-xl border border-dark-700 bg-dark-900/60 p-5">
+        <h3 className="mb-4 flex items-center gap-2 text-base font-semibold text-white">
+          <Clock className="h-4 w-4 text-primary-400" /> Recent Visitors
           <span className="ml-auto text-xs text-dark-500">Latest 30</span>
         </h3>
         {visits.length === 0 ? (
-          <p className="text-dark-500 text-sm text-center py-6">No visits recorded yet. They will appear here as visitors arrive.</p>
+          <p className="py-6 text-center text-sm text-dark-500">
+            No visits recorded yet. They will appear here as visitors arrive.
+          </p>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-sm">
               <thead>
-                <tr className="text-dark-500 border-b border-dark-700 text-xs">
-                  <th className="text-left py-2 pr-4 font-medium">Time</th>
-                  <th className="text-left py-2 pr-4 font-medium">Page</th>
-                  <th className="text-left py-2 pr-4 font-medium">Country</th>
-                  <th className="text-left py-2 pr-4 font-medium">Device</th>
-                  <th className="text-left py-2 font-medium">Source</th>
+                <tr className="border-b border-dark-700 text-xs text-dark-500">
+                  <th className="py-2 pr-4 text-left font-medium">Time</th>
+                  <th className="py-2 pr-4 text-left font-medium">Page</th>
+                  <th className="py-2 pr-4 text-left font-medium">Country</th>
+                  <th className="py-2 pr-4 text-left font-medium">Device</th>
+                  <th className="py-2 text-left font-medium">Source</th>
                 </tr>
               </thead>
               <tbody>
-                {visits.slice(0, 30).map(v => (
-                  <tr key={v.id} className="border-b border-dark-800/50 hover:bg-dark-800/30 transition-colors">
-                    <td className="py-2 pr-4 text-dark-400 whitespace-nowrap text-xs">
-                      {new Date(v.timestamp).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}
+                {visits.slice(0, 30).map((v) => (
+                  <tr
+                    key={v.id}
+                    className="border-b border-dark-800/50 transition-colors hover:bg-dark-800/30"
+                  >
+                    <td className="whitespace-nowrap py-2 pr-4 text-xs text-dark-400">
+                      {new Date(v.timestamp).toLocaleString('en-GB', {
+                        day: '2-digit',
+                        month: 'short',
+                        hour: '2-digit',
+                        minute: '2-digit',
+                      })}
                     </td>
-                    <td className="py-2 pr-4 text-dark-200 max-w-xs truncate text-xs">{v.page || '/'}</td>
-                    <td className="py-2 pr-4 text-dark-200 text-xs"><span className="mr-1">{countryFlags[v.country] || '🌍'}</span>{v.country}</td>
-                    <td className="py-2 pr-4 text-dark-300 text-xs">{deviceIcons[v.device] || '💻'} <span className="capitalize">{v.device}</span></td>
-                    <td className="py-2 text-dark-400 text-xs">{v.referrer}</td>
+                    <td className="max-w-xs truncate py-2 pr-4 text-xs text-dark-200">
+                      {v.page || '/'}
+                    </td>
+                    <td className="py-2 pr-4 text-xs text-dark-200">
+                      <span className="mr-1">{countryFlags[v.country] || '🌍'}</span>
+                      {v.country}
+                    </td>
+                    <td className="py-2 pr-4 text-xs text-dark-300">
+                      {deviceIcons[v.device] || '💻'} <span className="capitalize">{v.device}</span>
+                    </td>
+                    <td className="py-2 text-xs text-dark-400">{v.referrer}</td>
                   </tr>
                 ))}
               </tbody>
