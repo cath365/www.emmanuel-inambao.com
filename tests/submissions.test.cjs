@@ -897,3 +897,28 @@ test('page titles are not duplicated by the root layout template', () => {
   }
   assert.deepEqual(offenders, [], 'these page titles would render the site name twice')
 })
+
+test('profile save surfaces the server error instead of a generic message', () => {
+  // The admin used to replace the server's explanation with "Check storage in
+  // Vercel", which is unactionable when the store is fine.
+  const dashboard = fs.readFileSync('src/app/admin/dashboard/page.tsx', 'utf8')
+  assert.doesNotMatch(dashboard, /Check storage in Vercel and try again/)
+  assert.match(dashboard, /setNotification\(\{ type: 'error', message: result\.error \}\)/)
+
+  // updateProfile must return the underlying reason, not just false.
+  const profile = fs.readFileSync('src/lib/profile.tsx', 'utf8')
+  assert.match(profile, /return \{ ok: false, error: message \}/)
+})
+
+test('profile upload handlers do not save a stale draft', () => {
+  // Spreading `formData` captured before an await reverts fields edited during
+  // the upload. The ref always holds the newest draft.
+  const dashboard = fs.readFileSync('src/app/admin/dashboard/page.tsx', 'utf8')
+  for (const field of ['image', 'coverImage', 'cv']) {
+    assert.match(
+      dashboard,
+      new RegExp(`const updated = \\{ \\.\\.\\.formDataRef\\.current, ${field}: data\\.url \\}`),
+      `${field} upload must merge into the newest draft`
+    )
+  }
+})

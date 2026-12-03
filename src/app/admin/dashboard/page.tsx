@@ -946,16 +946,14 @@ export default function AdminDashboard() {
               <ProfileEditor
                 profile={profile}
                 onSave={async (updates) => {
-                  // Only confirm once the change actually reached storage. The
-                  // save itself reports its own outcome through the shared
-                  // portfolio-save-state event shown in the admin header.
-                  const saved = await updateProfile(updates)
-                  if (!saved) {
-                    setNotification({
-                      type: 'error',
-                      message:
-                        'Could not publish the profile. Your photo may have uploaded, but the change was not saved to the live portfolio. Check storage in Vercel and try again.',
-                    })
+                  // The save reports its own outcome through the shared
+                  // portfolio-save-state event, which shows the server's real
+                  // message. This handler used to overwrite that message with a
+                  // generic "check storage in Vercel" notice, hiding the one
+                  // detail that explained the failure.
+                  const result = await updateProfile(updates)
+                  if (!result.ok && result.error) {
+                    setNotification({ type: 'error', message: result.error })
                   }
                 }}
               />
@@ -1177,6 +1175,14 @@ async function normalizeCoverBanner(file: File): Promise<{ file: File; previewUr
 
 function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
   const [formData, setFormData] = useState<Profile>(profile)
+
+  // Upload handlers run after an await, so `formData` in their closure is the
+  // snapshot from the render that started the upload. Keep a ref with the
+  // newest draft so a photo upload cannot revert other unsaved edits.
+  const formDataRef = useRef<Profile>(formData)
+  useEffect(() => {
+    formDataRef.current = formData
+  }, [formData])
   const [storage, setStorage] = useState<{
     images: string
     videoAudioDocuments: string
@@ -1218,7 +1224,9 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
     try {
       const data = await uploadAdminFile(file, 'profile')
       if (data.success) {
-        const updated = { ...formData, image: data.url }
+        // Use the updater form: `formData` here is the snapshot from this
+        // render, so spreading it would revert every field edited since.
+        const updated = { ...formDataRef.current, image: data.url }
         setFormData(updated)
         onSave(updated)
       } else {
@@ -1244,7 +1252,7 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
 
       const data = await uploadAdminFile(normalized.file, 'cover')
       if (data.success) {
-        const updated = { ...formData, coverImage: data.url }
+        const updated = { ...formDataRef.current, coverImage: data.url }
         setFormData(updated)
         onSave(updated)
         URL.revokeObjectURL(normalized.previewUrl)
@@ -1270,7 +1278,7 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
     try {
       const data = await uploadAdminFile(file, 'cv')
       if (data.success) {
-        const updated = { ...formData, cv: data.url }
+        const updated = { ...formDataRef.current, cv: data.url }
         setFormData(updated)
         onSave(updated)
       } else {
