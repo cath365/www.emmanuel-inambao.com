@@ -90,7 +90,13 @@ export default function CookieConsent() {
                       <h3 className="text-lg font-semibold text-white">{t('cookie.title')}</h3>
                     </div>
                     <p className="text-gray-300 text-sm leading-relaxed">
-                      {t('cookie.message')}
+                      {t('cookie.message')}{' '}
+                      <a
+                        href="/privacy"
+                        className="underline underline-offset-2 hover:text-white"
+                      >
+                        {t('cookie.privacy')}
+                      </a>
                     </p>
                   </div>
                   

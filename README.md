@@ -4,18 +4,18 @@ Production portfolio for Emmanuel Inambao (Robotics & IoT Engineer, Full-Stack S
 
 ## Tech stack
 
-| Area | Choice |
-|---|---|
-| Framework | Next.js 14 (App Router, RSC) |
-| Language | TypeScript, strict mode |
-| Styling | Tailwind CSS, Framer Motion |
-| Storage | Vercel Blob (`data/**`) |
-| Media CDN | Cloudinary |
-| Email | Resend / Formspree on the server; Web3Forms in the browser |
-| Auth | Server-only, HMAC-signed session cookies (httpOnly + sameSite=lax + secure in prod) |
-| Analytics | Vercel Analytics + first-party visitor tracking in Blob |
-| Testing | Playwright (e2e) |
-| 3D | `three` + `@react-three/*` (SkillGlobe) |
+| Area      | Choice                                                                              |
+| --------- | ----------------------------------------------------------------------------------- |
+| Framework | Next.js 14 (App Router, RSC)                                                        |
+| Language  | TypeScript, strict mode                                                             |
+| Styling   | Tailwind CSS, Framer Motion                                                         |
+| Storage   | Vercel Blob (`data/**`)                                                             |
+| Media CDN | Cloudinary                                                                          |
+| Email     | Resend / Formspree on the server; Web3Forms in the browser                          |
+| Auth      | Server-only, HMAC-signed session cookies (httpOnly + sameSite=lax + secure in prod) |
+| Analytics | Vercel Analytics + first-party visitor tracking in Blob                             |
+| Testing   | Playwright (e2e)                                                                    |
+| 3D        | `three` + `@react-three/*` (SkillGlobe)                                             |
 
 ## Feature surface
 
@@ -46,24 +46,24 @@ npm run dev        # http://localhost:3000
 
 All secrets are server-side only. Never prefix with `NEXT_PUBLIC_` unless you want them in the browser bundle.
 
-| Var | Required | Purpose |
-|---|---|---|
-| `ADMIN_EMAIL` | prod | Admin login email |
-| `ADMIN_PASSWORD` | prod | Admin login password |
-| `SESSION_SECRET` | prod | HMAC key for signing session cookies. Generate with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"` |
-| `BLOB_READ_WRITE_TOKEN` | prod | Public Vercel Blob (profile, projects, case studies, public portfolio data) |
-| `PRIVATE_BLOB_READ_WRITE_TOKEN` | prod | Private Vercel Blob (contact messages, newsletter, bookings, leads, analytics) |
-| `NEXT_PUBLIC_SITE_URL` | prod | Absolute URL for sitemap, OG, canonical tags |
-| `WEB3FORMS_ACCESS_KEY` | one of | Browser form-email fallback (intentionally public form key) — https://web3forms.com |
-| `FORMSPREE_ID` | one of | Server form-email fallback — https://formspree.io |
-| `RESEND_API_KEY` + `EMAIL_FROM` | optional | Server email with a verified sender domain |
-| `NOTIFICATION_EMAIL` | optional | Resend owner notification recipient |
-| `CLOUDINARY_URL` | media | Alternative to the three separate Cloudinary values |
-| `CLOUDINARY_CLOUD_NAME` | admin | Media uploader |
-| `CLOUDINARY_API_KEY` | admin | Media uploader |
-| `CLOUDINARY_API_SECRET` | admin | Media uploader |\n| `GROQ_API_KEY` | AI | Server-side Groq API key for client Q&A and case-study generation |\n| `GROQ_MODEL` | optional | Global Groq model override; defaults to `openai/gpt-oss-20b` |\n| `GROQ_CHAT_MODEL` | optional | Optional chat-specific Groq model override |\n| `GROQ_CASE_STUDY_MODEL` | optional | Optional case-study-specific Groq model override |
+| Var                             | Required | Purpose                                                                                                                                                                                           |
+| ------------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --- | -------------- | --- | ----------------------------------------------------------------- | --- | ------------ | -------- | ------------------------------------------------------------ | --- | ----------------- | -------- | ------------------------------------------ | --- | ----------------------- | -------- | ------------------------------------------------ |
+| `ADMIN_EMAIL`                   | prod     | Admin login email                                                                                                                                                                                 |
+| `ADMIN_PASSWORD`                | prod     | Admin login password                                                                                                                                                                              |
+| `SESSION_SECRET`                | prod     | HMAC key for signing session cookies. Generate with `node -e "console.log(require('crypto').randomBytes(48).toString('hex'))"`                                                                    |
+| `BLOB_READ_WRITE_TOKEN`         | prod     | Public Vercel Blob (profile, projects, case studies, public portfolio data)                                                                                                                       |
+| `PRIVATE_BLOB_READ_WRITE_TOKEN` | prod     | Private Vercel Blob (contact messages, newsletter, bookings, leads, analytics)                                                                                                                    |
+| `NEXT_PUBLIC_SITE_URL`          | prod     | Canonical absolute URL for sitemap, OG, canonical tags and JSON-LD (no trailing slash). Falls back to `VERCEL_PROJECT_PRODUCTION_URL`, then `https://emmanuelinambao.com` — see `src/lib/site.ts` |
+| `WEB3FORMS_ACCESS_KEY`          | one of   | Browser form-email fallback (intentionally public form key) — https://web3forms.com                                                                                                               |
+| `FORMSPREE_ID`                  | one of   | Server form-email fallback — https://formspree.io                                                                                                                                                 |
+| `RESEND_API_KEY` + `EMAIL_FROM` | optional | Server email with a verified sender domain                                                                                                                                                        |
+| `NOTIFICATION_EMAIL`            | optional | Resend owner notification recipient                                                                                                                                                               |
+| `CLOUDINARY_URL`                | media    | Alternative to the three separate Cloudinary values                                                                                                                                               |
+| `CLOUDINARY_CLOUD_NAME`         | admin    | Media uploader                                                                                                                                                                                    |
+| `CLOUDINARY_API_KEY`            | admin    | Media uploader                                                                                                                                                                                    |
+| `CLOUDINARY_API_SECRET`         | admin    | Media uploader                                                                                                                                                                                    | \n  | `GROQ_API_KEY` | AI  | Server-side Groq API key for client Q&A and case-study generation | \n  | `GROQ_MODEL` | optional | Global Groq model override; defaults to `openai/gpt-oss-20b` | \n  | `GROQ_CHAT_MODEL` | optional | Optional chat-specific Groq model override | \n  | `GROQ_CASE_STUDY_MODEL` | optional | Optional case-study-specific Groq model override |
 
-Without `ADMIN_*` or `SESSION_SECRET`, admin login is disabled. Without a contact-form backend, `/api/contact` returns 503. Without Cloudinary, `/api/upload` returns 500. All three are enforced at runtime and logged to the server console in dev.
+Without `ADMIN_*` or `SESSION_SECRET`, admin login is disabled. Without a contact-form backend, `/api/contact` returns 503. `/api/upload` needs at least one media store: images upload to the public Vercel Blob store when it is connected, and Cloudinary is used for video, audio and documents (or as the image fallback). With neither configured, uploads return 503 and the admin shows the reason. All of these are enforced at runtime and logged to the server console in dev.
 
 ## Admin
 
@@ -106,10 +106,13 @@ The UI gracefully falls back (gradient cover, monogram avatar, hidden CV button)
 5. Deploy — first build takes ~2 min
 
 **Deploy checklist:**
+
 - [ ] All required env vars set in Vercel dashboard
 - [ ] `SESSION_SECRET` generated with `crypto.randomBytes`, not hand-typed
 - [ ] `ADMIN_PASSWORD` is not `admin123`
 - [ ] `NEXT_PUBLIC_SITE_URL` matches the deployed domain (no trailing slash)
+- [ ] Custom domain added in Vercel (Settings → Domains) and DNS pointed at Vercel; until it resolves, canonical tags fall back to the `*.vercel.app` URL via `VERCEL_PROJECT_PRODUCTION_URL`
+- [ ] A public Blob store is connected (image uploads) and/or Cloudinary credentials are set (video, audio, documents)
 - [ ] Cloudinary preset allows unsigned uploads OR you use the signed-upload flow in `/api/upload`
 - [ ] A Web3Forms or Formspree backend is configured and test-verified
 - [ ] CV, profile photo, and project images uploaded via `/admin`
@@ -118,7 +121,7 @@ The UI gracefully falls back (gradient cover, monogram avatar, hidden CV button)
 
 - **Data layer**: Admin-managed content (profile, projects, etc.) lives in `src/lib/*.tsx` React contexts. On first load, each context fetches from `/api/portfolio-data?key=…` (Vercel Blob). Writes POST back to the same endpoint. `localStorage` is a client-side cache only.
 - **Auth**: `src/lib/auth-config.ts` exports `signSession` / `verifySession`. All protected API routes call `isAuthenticated()` from `src/lib/auth-helpers.ts` — do not re-implement cookie parsing.
-- **Media**: All user-uploaded media goes through `/api/upload` → Cloudinary (never the filesystem). Cloudinary URLs are whitelisted in `next.config.js`.\n- **Portfolio AI**: `/api/ai/chat` is server-side only. It loads current Vercel Blob portfolio data, sends a compact grounded context to Groq, limits conversation length, and falls back to the deterministic local portfolio assistant if Groq is unavailable. `/api/ai/case-study` is authenticated and generates editable case-study drafts from saved project records. Never expose `GROQ_API_KEY` to the browser.
+- **Media**: All user-uploaded media goes through `/api/upload` (never the filesystem). Images are stored in the public Vercel Blob store when it is connected, otherwise in Cloudinary; video, audio and documents always use Cloudinary. Both `res.cloudinary.com` and `*.public.blob.vercel-storage.com` are whitelisted in `next.config.js`.\n- **Portfolio AI**: `/api/ai/chat` is server-side only. It loads current Vercel Blob portfolio data, sends a compact grounded context to Groq, limits conversation length, and falls back to the deterministic local portfolio assistant if Groq is unavailable. `/api/ai/case-study` is authenticated and generates editable case-study drafts from saved project records. Never expose `GROQ_API_KEY` to the browser.
 - **PWA**: `public/sw.js` is a network-first service worker registered by `ServiceWorkerRegistrar`. It skips `/api/*` and `/admin`.
 
 ## License

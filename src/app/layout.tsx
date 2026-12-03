@@ -6,8 +6,7 @@ import Providers from '@/components/Providers'
 import VisitorTracker from '@/components/ui/VisitorTracker'
 import { generatePersonSchema, generateWebsiteSchema } from '@/lib/schema'
 import { getInitialPortfolio } from '@/lib/portfolio-server'
-
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://emmanuel-inambao-eight.vercel.app'
+import { SITE_URL as siteUrl } from '@/lib/site'
 
 export const viewport: Viewport = {
   width: 'device-width',
@@ -99,6 +98,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
       <head>
         <link rel="manifest" href="/manifest.json" />
         <link rel="alternate" type="application/rss+xml" title="Emmanuel Inambao Blog" href="/api/rss" />
+        <link rel="alternate" type="text/plain" title="Emmanuel Inambao — llms.txt" href="/llms.txt" />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(generatePersonSchema()) }} />
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(generateWebsiteSchema()) }} />
       </head>

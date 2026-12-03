@@ -1,16 +1,22 @@
 // Shared by the blog pages and the sitemap.
-export const blogPosts: Record<string, {
-  title: string
-  content: string[]
-  category: string
-  publishedAt?: string
-  readingTime: string
-  tags: string[]
-}> = {
+export const blogPosts: Record<
+  string,
+  {
+    title: string
+    content: string[]
+    category: string
+    excerpt: string
+    publishedAt: string
+    readingTime: string
+    tags: string[]
+  }
+> = {
   'getting-started-with-esp32': {
     title: 'Getting Started with ESP32 for IoT Projects',
+    excerpt:
+      'A comprehensive guide to setting up your first ESP32 project, from hardware selection to your first sensor reading.',
     category: 'IoT',
-    publishedAt: '',
+    publishedAt: '2026-01-12',
     readingTime: '8 min read',
     tags: ['ESP32', 'IoT', 'Tutorial', 'Arduino'],
     content: [
@@ -27,8 +33,10 @@ export const blogPosts: Record<string, {
   },
   'smart-irrigation-system': {
     title: 'Planning a Smart Irrigation Prototype for Field Conditions',
+    excerpt:
+      'A design note on planning an offline-capable irrigation prototype using sensing, control logic and field-friendly connectivity.',
     category: 'Engineering Notes',
-    publishedAt: '',
+    publishedAt: '2026-01-28',
     readingTime: '8 min read',
     tags: ['Agriculture', 'IoT', 'Automation', 'Prototype Planning'],
     content: [
@@ -42,8 +50,10 @@ export const blogPosts: Record<string, {
   },
   'pcb-design-best-practices': {
     title: 'PCB Design Review Checklist for Embedded Systems',
+    excerpt:
+      'A practical checklist of grounding, trace routing, component placement and design-review considerations for embedded boards.',
     category: 'Hardware',
-    publishedAt: '',
+    publishedAt: '2026-02-16',
     readingTime: '8 min read',
     tags: ['PCB', 'Hardware', 'Design Review'],
     content: [
@@ -57,8 +67,10 @@ export const blogPosts: Record<string, {
   },
   'nextjs-for-iot-dashboards': {
     title: 'Building Real-Time IoT Dashboards with Next.js',
+    excerpt:
+      'How to create responsive, real-time dashboards for monitoring IoT devices using Next.js, WebSockets, and Chart.js.',
     category: 'Web Dev',
-    publishedAt: '',
+    publishedAt: '2026-03-09',
     readingTime: '15 min read',
     tags: ['Next.js', 'React', 'IoT', 'Dashboard'],
     content: [

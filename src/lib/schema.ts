@@ -1,7 +1,6 @@
 // JSON-LD Schema markup for better SEO
 // Import and use in layout.tsx
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://emmanuel-inambao-eight.vercel.app'
+import { SITE_URL } from '@/lib/site'
 
 export function generatePersonSchema() {
   return {
