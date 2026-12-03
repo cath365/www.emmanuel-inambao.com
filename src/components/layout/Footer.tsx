@@ -183,6 +183,12 @@ export default function Footer() {
             </p>
             <div className="flex flex-col sm:flex-row items-center gap-2 sm:gap-4">
               <Link
+                href="/privacy"
+                className="text-[#8A918F] dark:text-dark-600 hover:text-[#667384] dark:text-dark-400 text-sm transition-colors"
+              >
+                {t('cookie.privacy')}
+              </Link>
+              <Link
                 href="/admin"
                 className="text-[#8A918F] dark:text-dark-600 hover:text-[#667384] dark:text-dark-400 text-sm transition-colors"
               >

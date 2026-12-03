@@ -3,12 +3,12 @@ import { defaultProjects, mergeWithCurrentCatalog, type Project } from '@/lib/pr
 import { getAllCaseStudies } from '@/lib/case-study-runtime'
 import { getInitialPortfolio } from '@/lib/portfolio-server'
 import { blogPosts } from '@/lib/blog-posts'
+import { SITE_URL as baseUrl } from '@/lib/site'
 
 // Rebuilt periodically so projects and case studies added in admin reach search engines.
 export const revalidate = 3600
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://emmanuel-inambao-eight.vercel.app'
   const lastModified = new Date()
 
   const staticPages: MetadataRoute.Sitemap = [
@@ -24,6 +24,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: baseUrl + '/blog', lastModified, changeFrequency: 'weekly', priority: 0.85 },
     { url: baseUrl + '/start-project', lastModified, changeFrequency: 'monthly', priority: 0.9 },
     { url: baseUrl + '/cv', lastModified, changeFrequency: 'monthly', priority: 0.75 },
+    { url: baseUrl + '/privacy', lastModified, changeFrequency: 'monthly', priority: 0.4 },
     { url: baseUrl + '/changelog', lastModified, changeFrequency: 'monthly', priority: 0.5 },
   ]
 

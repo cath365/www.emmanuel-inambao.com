@@ -65,6 +65,28 @@ test.describe('Navigation', () => {
     await expect(page.locator('h1')).toContainText('Changelog')
   })
 
+  test('should navigate to privacy policy from the footer', async ({ page }) => {
+    await page.goto('/')
+    await page.locator('footer a[href="/privacy"]').click()
+    await expect(page.locator('h1')).toContainText('Privacy Policy')
+    await expect(page).toHaveTitle(/Privacy Policy/)
+  })
+
+  test('should serve llms.txt for AI crawlers', async ({ page }) => {
+    const response = await page.goto('/llms.txt')
+    expect(response?.status()).toBe(200)
+    expect(response?.headers()['content-type']).toContain('text/plain')
+  })
+
+  test('should list the canonical domain in robots.txt', async ({ page }) => {
+    const response = await page.goto('/robots.txt')
+    expect(response?.status()).toBe(200)
+    const body = await response!.text()
+    expect(body).toContain('sitemap.xml')
+    // Every URL in robots.txt must point at the canonical production domain.
+    expect(body).not.toContain('emmanuel-inambao-eight.vercel.app')
+  })
+
   test('should show 404 for unknown routes', async ({ page }) => {
     await page.goto('/nonexistent-page')
     await expect(page.locator('body')).toContainText(/not found|404/i)

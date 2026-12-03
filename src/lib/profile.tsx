@@ -44,7 +44,7 @@ const defaultProfile: Profile = {
     twitter: '',
     tiktok: 'https://www.tiktok.com/@denuel29',
     youtube: 'https://www.youtube.com/@InamTechOfficial',
-    website: 'https://emmanuel-inambao-eight.vercel.app',
+    website: 'https://emmanuelinambao.com',
   },
 }
 

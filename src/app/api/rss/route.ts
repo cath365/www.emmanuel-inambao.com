@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server'
-
-const SITE_URL = process.env.NEXT_PUBLIC_SITE_URL || 'https://emmanuel-inambao-eight.vercel.app'
+import { SITE_URL } from '@/lib/site'
 
 // Keep slugs and titles in sync with src/app/blog/[slug]/page.tsx. Leave date empty
 // until a post has a real publication date; pubDate is then omitted from the feed.
