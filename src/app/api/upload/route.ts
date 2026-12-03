@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { v2 as cloudinary } from 'cloudinary'
 import { publicBlobToken } from '@/lib/blob-json'
 import { storeImageInBlob } from '@/lib/blob-upload'
+import { diagnoseStorage } from '@/lib/blob-diagnostics'
 
 function configureCloudinary(): boolean {
   const cloudinaryUrl = process.env.CLOUDINARY_URL?.trim()
@@ -299,11 +300,18 @@ export async function POST(request: NextRequest) {
           })
         }
       } catch (blobError) {
-        // A missing token is handled above; anything here is a real failure.
         const message = blobError instanceof Error ? blobError.message : String(blobError)
         console.error('Blob upload failed:', message)
-        if (!cloudinaryReady) {
-          return NextResponse.json({ error: message }, { status: 500 })
+
+        // A token can be present yet unusable (deleted store, wrong store,
+        // revoked key). Ask the store itself so the admin sees the real reason
+        // instead of a generic failure.
+        const diagnosis = await diagnoseStorage('public')
+        if (!diagnosis.ok && !cloudinaryReady) {
+          return NextResponse.json(
+            { error: diagnosis.message, reason: diagnosis.reason, tokenHint: diagnosis.tokenHint },
+            { status: 503 }
+          )
         }
         // Otherwise fall through to Cloudinary.
       }

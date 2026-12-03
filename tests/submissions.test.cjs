@@ -393,8 +393,12 @@ test('case-study storage denial is surfaced and never confirms publishing', asyn
     },
   })
   const response = await api.POST(request('portfolio-data', { key: 'caseStudies', data: [] }))
+  const body = await response.json()
   assert.equal(response.status, 503)
-  assert.equal((await response.json()).error, 'Check public storage')
+  // The verified diagnosis replaces the old generic message; with no token in
+  // the test environment it must say exactly that.
+  assert.equal(body.reason, 'missing-token')
+  assert.match(body.error, /No public Blob token is set/)
 })
 
 test('WhatsApp links accept Zambia local and international formats', () => {
@@ -568,7 +572,10 @@ test('upload status reports a missing media store as none with actionable advice
   const result = await (await api.GET()).json()
   assert.equal(result.images, 'none')
   assert.equal(result.videoAudioDocuments, 'none')
-  assert.match(result.advice, /public Vercel Blob store/i)
+  assert.equal(result.portfolioPublishing, 'missing-token')
+  assert.match(result.advice, /profile changes cannot be saved/i)
+  assert.match(result.advice, /No public Blob token is set/i)
+  assert.equal(result.storageProblems.length, 2, 'both broken stores must be reported')
 })
 
 test('upload status reports Blob for images and Cloudinary for video once configured', async () => {
@@ -578,6 +585,9 @@ test('upload status reports Blob for images and Cloudinary for video once config
   process.env.CLOUDINARY_API_SECRET = 'secret'
   const api = load('src/app/api/upload/status/route.ts', {
     '@/lib/auth-helpers': { isAuthenticated: async () => true },
+    // Status now verifies the store with a real call, so the SDK must be mocked
+    // here or the route reaches the network.
+    ...blobMock(async () => ({ blobs: [] })),
   })
   const result = await (await api.GET()).json()
   assert.equal(result.images, 'vercel-blob')
@@ -590,6 +600,7 @@ test('upload status never leaks credentials to the browser', async () => {
   process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'vercel_blob_rw_secret'
   const api = load('src/app/api/upload/status/route.ts', {
     '@/lib/auth-helpers': { isAuthenticated: async () => true },
+    ...blobMock(async () => ({ blobs: [] })),
   })
   const body = await (await api.GET()).text()
   assert.doesNotMatch(body, /super-secret-value/)
@@ -714,4 +725,135 @@ test('GitHub repo count comes from the profile, not from the capped list', async
   const activity = await fetchGitHubActivity('cath365')
   assert.equal(activity.repositories.length, 6, 'the recent list stays capped at six')
   assert.equal(activity.repoCount, 13, 'the headline figure must be the real total')
+})
+
+// Storage diagnosis replaces the old guesswork: the message must reflect what
+// was actually verified, never assume a missing or mismatched token.
+const blobMock = (listImpl) => ({
+  '@vercel/blob': {
+    list: listImpl,
+    get: async () => null,
+    put: async () => ({ url: '', pathname: '' }),
+    del: async () => {},
+    head: async () => null,
+    BlobPreconditionFailedError: class extends Error {},
+  },
+})
+
+test('missing Blob token is reported as a missing token, not a wrong-store guess', async () => {
+  const { diagnoseStorage } = load(
+    'src/lib/blob-diagnostics.ts',
+    blobMock(async () => ({ blobs: [] }))
+  )
+  const result = await diagnoseStorage('public')
+  assert.equal(result.ok, false)
+  assert.equal(result.reason, 'missing-token')
+  assert.match(result.message, /No public Blob token is set/)
+})
+
+test('a deleted Blob store is reported as store-not-found', async () => {
+  const error = Object.assign(new Error('Vercel Blob: The store was not found'), {
+    name: 'BlobStoreNotFoundError',
+  })
+  const { diagnoseStorage } = load(
+    'src/lib/blob-diagnostics.ts',
+    blobMock(async () => {
+      throw error
+    })
+  )
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'token'
+  const result = await diagnoseStorage('public')
+  assert.equal(result.reason, 'store-not-found')
+  assert.match(result.message, /no longer exists/)
+})
+
+test('a rejected token is reported as invalid-token', async () => {
+  const error = Object.assign(new Error('Access denied'), { name: 'BlobAccessError' })
+  const { diagnoseStorage } = load(
+    'src/lib/blob-diagnostics.ts',
+    blobMock(async () => {
+      throw error
+    })
+  )
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'token'
+  const result = await diagnoseStorage('public')
+  assert.equal(result.reason, 'invalid-token')
+  assert.match(result.message, /rejected/)
+})
+
+test('a healthy store reports ok', async () => {
+  const { diagnoseStorage } = load(
+    'src/lib/blob-diagnostics.ts',
+    blobMock(async () => ({ blobs: [] }))
+  )
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'token'
+  const result = await diagnoseStorage('public')
+  assert.equal(result.ok, true)
+  assert.equal(result.reason, 'ok')
+})
+
+test('a failing publish does not blame the token when the store is healthy', async () => {
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'token'
+  const api = load('src/app/api/portfolio-data/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+    '@/lib/blob-diagnostics': {
+      diagnoseStorage: async () => ({ ok: true, access: 'public', reason: 'ok', message: '' }),
+    },
+    '@/lib/blob-json': {
+      storageError: () => 'should not be used',
+      readPublicJson: async () => null,
+      storageToken: () => 'token',
+    },
+    '@vercel/blob': {
+      put: async () => {
+        throw new Error('socket hang up')
+      },
+      list: async () => ({ blobs: [] }),
+      get: async () => null,
+      del: async () => {},
+      BlobPreconditionFailedError: class extends Error {},
+    },
+  })
+  const response = await api.POST(
+    request('portfolio-data', { key: 'profile', data: { name: 'x' } })
+  )
+  const body = await response.json()
+  assert.equal(response.status, 500, 'a transient failure must be retryable, not a config error')
+  assert.doesNotMatch(body.error, /PUBLIC_BLOB_READ_WRITE_TOKEN/)
+  assert.match(body.error, /safe to retry/)
+})
+
+test('a failing publish reports the verified storage reason when the store is broken', async () => {
+  const api = load('src/app/api/portfolio-data/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+    '@/lib/blob-diagnostics': {
+      diagnoseStorage: async () => ({
+        ok: false,
+        access: 'public',
+        reason: 'store-not-found',
+        message: 'The public Blob store this token points at no longer exists.',
+      }),
+    },
+    '@/lib/blob-json': {
+      storageError: () => 'legacy guess',
+      readPublicJson: async () => null,
+      storageToken: () => 'token',
+    },
+    '@vercel/blob': {
+      put: async () => {
+        throw new Error('store not found')
+      },
+      list: async () => ({ blobs: [] }),
+      get: async () => null,
+      del: async () => {},
+      BlobPreconditionFailedError: class extends Error {},
+    },
+  })
+  const response = await api.POST(
+    request('portfolio-data', { key: 'profile', data: { name: 'x' } })
+  )
+  const body = await response.json()
+  assert.equal(response.status, 503)
+  assert.equal(body.reason, 'store-not-found')
+  assert.match(body.error, /no longer exists/)
 })

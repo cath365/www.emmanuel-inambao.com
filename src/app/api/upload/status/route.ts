@@ -1,7 +1,7 @@
 import { NextResponse } from 'next/server'
 import { isAuthenticated } from '@/lib/auth-helpers'
-import { publicBlobToken } from '@/lib/blob-json'
 import { cloudinaryConfig } from '@/lib/cloudinary-config'
+import { diagnoseAllStorage } from '@/lib/blob-diagnostics'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -13,13 +13,6 @@ export async function GET() {
     return NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401 })
   }
 
-  let blob = false
-  try {
-    blob = Boolean(publicBlobToken())
-  } catch {
-    blob = false
-  }
-
   let cloudinary = false
   try {
     cloudinary = Boolean(cloudinaryConfig())
@@ -27,24 +20,41 @@ export async function GET() {
     cloudinary = false
   }
 
-  const privateBlob = Boolean(process.env.PRIVATE_BLOB_READ_WRITE_TOKEN?.trim())
+  // Report whether storage actually works, not merely whether a variable is
+  // set. A deleted or revoked store still leaves a token in the environment,
+  // and that is exactly the case the old check reported as "configured".
+  const { publicStore, privateStore } = await diagnoseAllStorage()
+  const privateBlob = privateStore.ok
 
   return NextResponse.json(
     {
-      images: blob ? 'vercel-blob' : cloudinary ? 'cloudinary' : 'none',
+      images: publicStore.ok ? 'vercel-blob' : cloudinary ? 'cloudinary' : 'none',
       videoAudioDocuments: cloudinary ? 'cloudinary' : 'none',
-      portfolioPublishing: blob ? 'configured' : 'missing-token',
+      portfolioPublishing: publicStore.ok ? 'configured' : publicStore.reason,
       detail: {
-        publicBlobStore: blob,
+        publicBlobStore: publicStore.ok,
         cloudinary,
         privateBlobStore: privateBlob,
+        publicStore: {
+          ok: publicStore.ok,
+          reason: publicStore.reason,
+          message: publicStore.message,
+        },
+        privateStore: {
+          ok: privateStore.ok,
+          reason: privateStore.reason,
+          message: privateStore.message,
+        },
       },
-      advice:
-        !blob && !cloudinary
-          ? 'No media store is configured. Connect a public Vercel Blob store to the project (Settings → Storage) and redeploy.'
-          : !cloudinary
-            ? 'Image uploads work. Add Cloudinary credentials to also upload video, audio, CV and documents.'
-            : 'All upload types are available.',
+      advice: !publicStore.ok
+        ? `Portfolio publishing is broken, so profile changes cannot be saved: ${publicStore.message}`
+        : !cloudinary
+          ? 'Image uploads work. Add Cloudinary credentials to also upload video, audio, CV and documents.'
+          : 'All upload types are available.',
+      storageProblems: [
+        ...(publicStore.ok ? [] : [`Public store: ${publicStore.message}`]),
+        ...(privateStore.ok ? [] : [`Private store: ${privateStore.message}`]),
+      ],
     },
     { headers: { 'Cache-Control': 'no-store' } }
   )

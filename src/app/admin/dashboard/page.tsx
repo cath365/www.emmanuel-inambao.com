@@ -1181,6 +1181,8 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
     images: string
     videoAudioDocuments: string
     advice: string
+    portfolioPublishing?: string
+    storageProblems?: string[]
   } | null>(null)
   const [uploading, setUploading] = useState(false)
   const [uploadingCover, setUploadingCover] = useState(false)
@@ -1299,10 +1301,21 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
 
       <form onSubmit={handleSubmit} className="space-y-8">
         {/* Profile Image Section */}
-        {storage && storage.images === 'none' && (
+        {storage && storage.storageProblems && storage.storageProblems.length > 0 && (
           <div className="rounded-xl border border-amber-500/40 bg-amber-500/10 p-4">
-            <p className="text-sm font-medium text-amber-300">Image uploads are not configured</p>
+            <p className="text-sm font-medium text-amber-300">Storage problem detected</p>
             <p className="mt-1 text-sm text-dark-300">{storage.advice}</p>
+            <ul className="mt-2 space-y-1">
+              {storage.storageProblems.map((problem) => (
+                <li key={problem} className="text-xs leading-relaxed text-dark-400">
+                  • {problem}
+                </li>
+              ))}
+            </ul>
+            <p className="mt-2 text-xs text-dark-500">
+              Uploading may still succeed, but the change will not appear on the live site until
+              this is fixed.
+            </p>
           </div>
         )}
 

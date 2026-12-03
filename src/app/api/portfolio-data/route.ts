@@ -4,12 +4,27 @@ import { isAuthenticated } from '@/lib/auth-helpers'
 
 import { revalidateTag } from 'next/cache'
 import { readPublicJson, storageError, storageToken } from '@/lib/blob-json'
+import { diagnoseStorage } from '@/lib/blob-diagnostics'
 import { PORTFOLIO_CACHE_TAG } from '@/lib/portfolio-server'
 
 export const dynamic = 'force-dynamic'
 export const revalidate = 0
 
-const ALLOWED_KEYS = ['profile', 'projects', 'testimonials', 'certifications', 'experiences', 'services', 'gallery', 'resources', 'audio', 'skills', 'caseStudies', 'marketPricing', 'institutionalPrograms']
+const ALLOWED_KEYS = [
+  'profile',
+  'projects',
+  'testimonials',
+  'certifications',
+  'experiences',
+  'services',
+  'gallery',
+  'resources',
+  'audio',
+  'skills',
+  'caseStudies',
+  'marketPricing',
+  'institutionalPrograms',
+]
 
 function blobPath(key: string) {
   return `data/portfolio/${key}.json`
@@ -51,10 +66,12 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(null)
   }
   let data
-  try { data = await readSection(key) }
-  catch (error) {
+  try {
+    data = await readSection(key)
+  } catch (error) {
     console.error('Portfolio data read failed:', error)
-    if (await isAuthenticated()) return NextResponse.json({ error: storageError('public') }, { status: 503 })
+    if (await isAuthenticated())
+      return NextResponse.json({ error: storageError('public') }, { status: 503 })
     data = null
   }
   return NextResponse.json(data, {
@@ -86,6 +103,31 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error)
     console.error('Portfolio data save failed:', message)
-    return NextResponse.json({ error: storageError('public') }, { status: 503 })
+
+    // Only claim a token problem after checking the store. The old code replied
+    // with "check that PUBLIC_BLOB_READ_WRITE_TOKEN belongs to the public store"
+    // for every failure, including validation and transient errors, which sent
+    // people hunting through Vercel env vars for a problem that was not there.
+    const diagnosis = await diagnoseStorage('public')
+    if (!diagnosis.ok) {
+      return NextResponse.json(
+        { error: diagnosis.message, reason: diagnosis.reason, tokenHint: diagnosis.tokenHint },
+        { status: 503 }
+      )
+    }
+
+    // The store is fine, so the write itself failed (bad payload, a rejected
+    // value, or a transient error). Report that honestly and let the client
+    // retry instead of blaming configuration.
+    const rejected = /invalid|too large|payload|JSON/i.test(message)
+    return NextResponse.json(
+      {
+        error: rejected
+          ? `The portfolio data was rejected by storage: ${message}`
+          : `The change could not be saved and is safe to retry: ${message}`,
+        reason: rejected ? 'rejected' : 'write-failed',
+      },
+      { status: rejected ? 400 : 500 }
+    )
   }
 }
