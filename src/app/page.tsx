@@ -31,7 +31,7 @@ export default function Home() {
       <HowIWork />
       <Education />
       <Services />
-      <GitHubContributions username="cath365" />
+      <GitHubContributions />
       <Certifications />
       <OpenSource />
       <Testimonials />

@@ -600,3 +600,118 @@ test('upload status requires authentication', async () => {
   const api = load('src/app/api/upload/status/route.ts', { '@/lib/auth-helpers': noAuth })
   assert.equal((await api.GET()).status, 401)
 })
+
+// GitHub calendar parsing: the portfolio's live activity graph depends on
+// reconciling the per-day cells with GitHub's own "in the last year" total.
+const sampleCalendar = `
+<td data-date="2026-01-04" data-level="0"></td>
+<tool-tip>No contributions on January 4th.</tool-tip>
+<td data-date="2026-01-05" data-level="2"></td>
+<tool-tip>5 contributions on January 5th.</tool-tip>
+<td data-date="2026-01-06" data-level="4"></td>
+<tool-tip>1 contribution on January 6th.</tool-tip>
+<h2>6 contributions in the last year</h2>
+`
+
+test('GitHub calendar parser pairs each day with its own tooltip count', () => {
+  const { parseContributionCalendar, parseContributionTotal, buildWeeks } = load(
+    'src/lib/github-activity.ts'
+  )
+  const days = parseContributionCalendar(sampleCalendar)
+  assert.deepEqual(days, [
+    { date: '2026-01-04', count: 0, level: 0 },
+    { date: '2026-01-05', count: 5, level: 2 },
+    { date: '2026-01-06', count: 1, level: 4 },
+  ])
+  assert.equal(parseContributionTotal(sampleCalendar), 6)
+  const { total } = buildWeeks(days)
+  assert.equal(total, 6, 'parsed days must reconcile with the reported total')
+})
+
+test('GitHub calendar builds a 7-row week grid and keeps omitted days empty', () => {
+  const { parseContributionCalendar, buildWeeks } = load('src/lib/github-activity.ts')
+  const { weeks } = buildWeeks(parseContributionCalendar(sampleCalendar))
+  assert.ok(weeks.length >= 1)
+  weeks.forEach((week) => assert.equal(week.length, 7))
+  // 2026-01-05 is a Monday, so day index 1 of its week carries the count.
+  // 2026-01-04 is a Sunday and was reported with level 0, so it is a real
+  // zero-count day, not an omitted one. Days after 2026-01-06 were omitted
+  // entirely by this sample and must come back as null.
+  const activeWeek = weeks.find((week) => week.some((day) => day && day.date === '2026-01-05'))
+  assert.equal(activeWeek[1].count, 5)
+  assert.equal(activeWeek[0].date, '2026-01-04')
+  assert.equal(activeWeek[0].count, 0)
+  assert.equal(activeWeek[2].date, '2026-01-06')
+  for (const index of [3, 4, 5, 6]) assert.equal(activeWeek[index], null)
+})
+
+test('GitHub activity fails soft rather than throwing when GitHub is unreachable', async () => {
+  const { fetchGitHubActivity } = load('src/lib/github-activity.ts', {
+    '@vercel/blob': {},
+  })
+  global.fetch = async () => {
+    throw new Error('network down')
+  }
+  assert.equal(await fetchGitHubActivity('someone'), null)
+})
+
+test('GitHub activity returns null when the calendar response is not ok', async () => {
+  const { fetchGitHubActivity } = load('src/lib/github-activity.ts')
+  global.fetch = async () => ({ ok: false, status: 404, text: async () => '' })
+  assert.equal(await fetchGitHubActivity('someone'), null)
+})
+
+test('every blog post has a real publish date and an excerpt', () => {
+  const { blogPosts } = load('src/lib/blog-posts.ts')
+  const slugs = Object.keys(blogPosts)
+  assert.ok(slugs.length > 0)
+  for (const slug of slugs) {
+    const post = blogPosts[slug]
+    // An empty date hides the post's date and makes the sitemap lie about
+    // freshness, which is what this guards against.
+    assert.match(post.publishedAt, /^\d{4}-\d{2}-\d{2}$/, `${slug} needs an ISO publish date`)
+    assert.ok(!Number.isNaN(Date.parse(post.publishedAt)), `${slug} date must parse`)
+    assert.ok(post.excerpt && post.excerpt.length > 20, `${slug} needs an excerpt`)
+  }
+})
+
+test('blog publish dates are unique and ordered newest-last in the source', () => {
+  const { blogPosts } = load('src/lib/blog-posts.ts')
+  const dates = Object.values(blogPosts).map((post) => post.publishedAt)
+  assert.equal(new Set(dates).size, dates.length, 'publish dates must not collide')
+  const sorted = [...dates].sort()
+  assert.deepEqual(dates, sorted, 'source order should follow publish chronology')
+})
+
+test('GitHub repo count comes from the profile, not from the capped list', async () => {
+  const { fetchGitHubActivity } = load('src/lib/github-activity.ts')
+  const calendar = `
+<td data-date="2026-01-05" data-level="2"></td>
+<tool-tip>5 contributions on January 5th.</tool-tip>
+<h2>5 contributions in the last year</h2>`
+  global.fetch = async (input) => {
+    const url = String(input)
+    if (url.includes('/contributions')) return { ok: true, status: 200, text: async () => calendar }
+    if (url.includes('/repos')) {
+      return {
+        ok: true,
+        status: 200,
+        json: async () =>
+          Array.from({ length: 6 }, (_, i) => ({
+            name: `repo-${i}`,
+            description: null,
+            language: 'TypeScript',
+            stargazers_count: 0,
+            html_url: `https://github.com/x/repo-${i}`,
+            pushed_at: '2026-01-01T00:00:00Z',
+          })),
+      }
+    }
+    // profile endpoint
+    return { ok: true, status: 200, json: async () => ({ public_repos: 13 }) }
+  }
+
+  const activity = await fetchGitHubActivity('cath365')
+  assert.equal(activity.repositories.length, 6, 'the recent list stays capped at six')
+  assert.equal(activity.repoCount, 13, 'the headline figure must be the real total')
+})
