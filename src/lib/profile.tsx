@@ -50,7 +50,9 @@ const defaultProfile: Profile = {
 
 interface ProfileContextType {
   profile: Profile
-  updateProfile: (profile: Partial<Profile>) => void
+  // Resolves to false when the change could not be published to storage, so
+  // callers never confirm a save that did not reach the live portfolio.
+  updateProfile: (profile: Partial<Profile>) => Promise<boolean>
   isLoading: boolean
 }
 
@@ -93,15 +95,13 @@ function normalizeProfileData(data: Partial<Profile> | null | undefined): Profil
     merged.image = ''
   }
   // The old default LinkedIn URL was missing the trailing "b" and pointed at someone else's profile.
-  if (/linkedin\.com\/in\/emmanuelinambao\/?$/.test(String(merged.socialLinks.linkedin || '').trim())) {
+  if (
+    /linkedin\.com\/in\/emmanuelinambao\/?$/.test(String(merged.socialLinks.linkedin || '').trim())
+  ) {
     merged.socialLinks.linkedin = defaultProfile.socialLinks.linkedin
   }
 
   return merged
-}
-
-function saveToServer(data: Profile) {
-  void persistPortfolioData('profile', data).catch(error => console.error('Failed to save profile:', error))
 }
 
 function profileFromData(data: unknown): Profile {
@@ -111,14 +111,20 @@ function profileFromData(data: unknown): Profile {
 }
 
 // initialData comes from the server render (undefined when the server could not read storage).
-export function ProfileProvider({ children, initialData }: { children: ReactNode; initialData?: unknown }) {
+export function ProfileProvider({
+  children,
+  initialData,
+}: {
+  children: ReactNode
+  initialData?: unknown
+}) {
   const [profile, setProfile] = useState<Profile>(() => profileFromData(initialData))
   const [isLoading, setIsLoading] = useState(true)
 
   useEffect(() => {
     fetch('/api/portfolio-data?key=profile', { cache: 'no-store' })
-      .then(r => r.json())
-      .then(data => setProfile(profileFromData(data)))
+      .then((r) => r.json())
+      .then((data) => setProfile(profileFromData(data)))
       .catch(() => {
         setProfile(defaultProfile)
       })
@@ -128,8 +134,8 @@ export function ProfileProvider({ children, initialData }: { children: ReactNode
   useEffect(() => {
     const refreshProfile = () => {
       fetch('/api/portfolio-data?key=profile', { cache: 'no-store' })
-        .then(response => response.json())
-        .then(data => {
+        .then((response) => response.json())
+        .then((data) => {
           if (data && !data.error) {
             setProfile(normalizeProfileData(data))
           }
@@ -156,12 +162,20 @@ export function ProfileProvider({ children, initialData }: { children: ReactNode
     }
   }, [profile, isLoading])
 
-  const updateProfile = (updates: Partial<Profile>) => {
-    setProfile(prev => {
-      const updated = { ...prev, ...updates }
-      saveToServer(updated)
+  const updateProfile = async (updates: Partial<Profile>): Promise<boolean> => {
+    let updated: Profile | null = null
+    setProfile((prev) => {
+      updated = { ...prev, ...updates }
       return updated
     })
+    if (!updated) return false
+    try {
+      await persistPortfolioData('profile', updated)
+      return true
+    } catch (error) {
+      console.error('Failed to save profile:', error)
+      return false
+    }
   }
 
   return (

@@ -1,5 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { v2 as cloudinary } from 'cloudinary'
+import { publicBlobToken } from '@/lib/blob-json'
+import { storeImageInBlob } from '@/lib/blob-upload'
 
 function configureCloudinary(): boolean {
   const cloudinaryUrl = process.env.CLOUDINARY_URL?.trim()
@@ -48,24 +50,26 @@ const uploadAttempts = new Map<string, { count: number; resetTime: number }>()
 const MAX_UPLOADS_PER_MINUTE = 10
 
 function getClientIP(request: NextRequest): string {
-  return request.headers.get('x-forwarded-for')?.split(',')[0] || 
-         request.headers.get('x-real-ip') || 
-         'unknown'
+  return (
+    request.headers.get('x-forwarded-for')?.split(',')[0] ||
+    request.headers.get('x-real-ip') ||
+    'unknown'
+  )
 }
 
 function checkRateLimit(ip: string): boolean {
   const now = Date.now()
   const record = uploadAttempts.get(ip)
-  
+
   if (!record || now > record.resetTime) {
     uploadAttempts.set(ip, { count: 1, resetTime: now + 60000 })
     return true
   }
-  
+
   if (record.count >= MAX_UPLOADS_PER_MINUTE) {
     return false
   }
-  
+
   record.count++
   return true
 }
@@ -73,10 +77,7 @@ function checkRateLimit(ip: string): boolean {
 export async function POST(request: NextRequest) {
   try {
     if (!(await isAuthenticated())) {
-      return NextResponse.json(
-        { error: 'Unauthorized. Please log in.' },
-        { status: 401 }
-      )
+      return NextResponse.json({ error: 'Unauthorized. Please log in.' }, { status: 401 })
     }
 
     // Check rate limiting
@@ -88,11 +89,21 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Accept either the standard CLOUDINARY_URL or separate Cloudinary credentials.
-    if (!configureCloudinary()) {
-      console.error('Cloudinary not configured for this deployment.')
+    // Vercel Blob (the store the CMS already publishes to) is tried first, so
+    // uploads keep working when Cloudinary is not configured. Cloudinary stays
+    // as the fallback for deployments that already have it.
+    const cloudinaryReady = configureCloudinary()
+    const blobReady = Boolean(publicBlobToken())
+
+    if (!cloudinaryReady && !blobReady) {
+      console.error(
+        'No upload storage configured: set a public Blob store or Cloudinary credentials.'
+      )
       return NextResponse.json(
-        { error: 'Cloudinary upload service is not configured for this deployment.' },
+        {
+          error:
+            'Image storage is not configured. Connect a public Vercel Blob store (or set Cloudinary credentials), then redeploy.',
+        },
         { status: 503 }
       )
     }
@@ -102,10 +113,7 @@ export async function POST(request: NextRequest) {
       formData = await request.formData()
     } catch (error) {
       console.error('FormData parse error:', error)
-      return NextResponse.json(
-        { error: 'Invalid form data' },
-        { status: 400 }
-      )
+      return NextResponse.json({ error: 'Invalid form data' }, { status: 400 })
     }
 
     const file = formData.get('file') as File | null
@@ -122,12 +130,41 @@ export async function POST(request: NextRequest) {
     }
 
     // Validate file type based on upload type
-    const imageTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp', 'image/gif', 'image/svg+xml', 'image/bmp', 'image/tiff', 'image/heic', 'image/heif', 'image/avif']
-    const videoTypes = ['video/mp4', 'video/webm', 'video/quicktime', 'video/x-msvideo', 'video/x-matroska', 'video/3gpp', 'video/x-ms-wmv']
-    const audioTypes = ['audio/mpeg', 'audio/mp3', 'audio/wav', 'audio/ogg', 'audio/webm', 'audio/x-m4a', 'audio/aac', 'audio/flac']
+    const imageTypes = [
+      'image/jpeg',
+      'image/jpg',
+      'image/png',
+      'image/webp',
+      'image/gif',
+      'image/svg+xml',
+      'image/bmp',
+      'image/tiff',
+      'image/heic',
+      'image/heif',
+      'image/avif',
+    ]
+    const videoTypes = [
+      'video/mp4',
+      'video/webm',
+      'video/quicktime',
+      'video/x-msvideo',
+      'video/x-matroska',
+      'video/3gpp',
+      'video/x-ms-wmv',
+    ]
+    const audioTypes = [
+      'audio/mpeg',
+      'audio/mp3',
+      'audio/wav',
+      'audio/ogg',
+      'audio/webm',
+      'audio/x-m4a',
+      'audio/aac',
+      'audio/flac',
+    ]
     const documentTypes = [
-      'application/pdf', 
-      'application/msword', 
+      'application/pdf',
+      'application/msword',
       'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
       'application/vnd.ms-excel',
       'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -149,15 +186,15 @@ export async function POST(request: NextRequest) {
       'application/epub+zip',
       'application/x-photoshop',
       'application/postscript',
-      'application/illustrator'
+      'application/illustrator',
     ]
-    
+
     const isCV = type === 'cv'
     const isVideo = type === 'video' || type === 'testimonial-video' || type === 'testimonials'
     const isAudio = type === 'audio'
     const isResource = type === 'resource'
     const isGallery = type === 'gallery'
-    
+
     let validTypes: string[]
     if (isCV) {
       validTypes = [...documentTypes, ...imageTypes]
@@ -174,13 +211,25 @@ export async function POST(request: NextRequest) {
       // Default: images and videos
       validTypes = [...imageTypes, ...videoTypes]
     }
-    
+
     // Also check by file extension as fallback (browsers sometimes report wrong MIME)
     const fileName = file.name.toLowerCase()
-    const imageExtensions = ['.jpg', '.jpeg', '.png', '.webp', '.gif', '.svg', '.bmp', '.tiff', '.heic', '.heif', '.avif']
+    const imageExtensions = [
+      '.jpg',
+      '.jpeg',
+      '.png',
+      '.webp',
+      '.gif',
+      '.svg',
+      '.bmp',
+      '.tiff',
+      '.heic',
+      '.heif',
+      '.avif',
+    ]
     const videoExtensions = ['.mp4', '.webm', '.mov', '.avi', '.mkv', '.3gp', '.wmv']
-    const hasImageExt = imageExtensions.some(ext => fileName.endsWith(ext))
-    const hasVideoExt = videoExtensions.some(ext => fileName.endsWith(ext))
+    const hasImageExt = imageExtensions.some((ext) => fileName.endsWith(ext))
+    const hasVideoExt = videoExtensions.some((ext) => fileName.endsWith(ext))
     const fileTypeValid = validTypes.includes(file.type) || hasImageExt || hasVideoExt
 
     if (!fileTypeValid) {
@@ -207,7 +256,9 @@ export async function POST(request: NextRequest) {
         console.log('Resource upload - allowing file type:', file.type)
       } else {
         return NextResponse.json(
-          { error: 'Invalid file type. Use JPG, PNG, WebP, or GIF' },
+          {
+            error: `Unsupported file type${file.type ? ` (${file.type})` : ''}. For photos use JPG, PNG, WebP, GIF or AVIF.`,
+          },
           { status: 400 }
         )
       }
@@ -224,12 +275,47 @@ export async function POST(request: NextRequest) {
     } else {
       maxSize = 10 * 1024 * 1024 // 10MB for images (increased from 5MB)
     }
-    
+
     if (file.size > maxSize) {
-      const maxSizeStr = isVideo ? '100MB' : (isResource ? '50MB' : ((isCV || isAudio) ? '10MB' : '10MB'))
+      const maxSizeStr = isVideo ? '100MB' : isResource ? '50MB' : isCV || isAudio ? '10MB' : '10MB'
       return NextResponse.json(
         { error: `File too large. Maximum size is ${maxSizeStr}` },
         { status: 400 }
+      )
+    }
+
+    // Preferred path: the public Blob store the CMS already publishes to.
+    // Images only, because Cloudinary handles video/audio/document processing.
+    if (blobReady && imageTypes.includes(file.type)) {
+      try {
+        const stored = await storeImageInBlob(file, type, projectId)
+        if (stored) {
+          return NextResponse.json({
+            success: true,
+            url: stored.url,
+            publicId: stored.pathname,
+            fileName: file.name,
+            storage: 'blob',
+          })
+        }
+      } catch (blobError) {
+        // A missing token is handled above; anything here is a real failure.
+        const message = blobError instanceof Error ? blobError.message : String(blobError)
+        console.error('Blob upload failed:', message)
+        if (!cloudinaryReady) {
+          return NextResponse.json({ error: message }, { status: 500 })
+        }
+        // Otherwise fall through to Cloudinary.
+      }
+    }
+
+    if (!cloudinaryReady) {
+      return NextResponse.json(
+        {
+          error:
+            'Cloudinary is not configured, so only images can be uploaded. Add Cloudinary credentials to enable video, audio and document uploads.',
+        },
+        { status: 503 }
       )
     }
 
@@ -243,12 +329,28 @@ export async function POST(request: NextRequest) {
 
     // Determine resource type based on file
     const isPDF = file.type === 'application/pdf'
-    const isDocument = file.type.includes('document') || file.type.includes('msword') || file.type.includes('spreadsheet') || file.type.includes('presentation') || file.type.includes('zip') || file.type.includes('rar') || file.type.includes('7z') || file.type.includes('gzip')
+    const isDocument =
+      file.type.includes('document') ||
+      file.type.includes('msword') ||
+      file.type.includes('spreadsheet') ||
+      file.type.includes('presentation') ||
+      file.type.includes('zip') ||
+      file.type.includes('rar') ||
+      file.type.includes('7z') ||
+      file.type.includes('gzip')
     const isVideoFile = videoTypes.includes(file.type)
     const isAudioFile = audioTypes.includes(file.type)
-    const isText = file.type.startsWith('text/') || file.type === 'application/json' || file.type === 'application/xml' || file.type === 'application/javascript'
-    const isUnknown = !imageTypes.includes(file.type) && !videoTypes.includes(file.type) && !audioTypes.includes(file.type) && !documentTypes.includes(file.type)
-    
+    const isText =
+      file.type.startsWith('text/') ||
+      file.type === 'application/json' ||
+      file.type === 'application/xml' ||
+      file.type === 'application/javascript'
+    const isUnknown =
+      !imageTypes.includes(file.type) &&
+      !videoTypes.includes(file.type) &&
+      !audioTypes.includes(file.type) &&
+      !documentTypes.includes(file.type)
+
     let resourceType: 'image' | 'video' | 'raw' | 'auto' = 'image'
     if (isPDF || isDocument || isText || isUnknown) {
       resourceType = 'raw' // Use raw for documents and unknown types
@@ -287,7 +389,7 @@ export async function POST(request: NextRequest) {
       })
     } catch (cloudinaryError: unknown) {
       console.error('Cloudinary upload error:', cloudinaryError)
-      
+
       // Extract detailed error message from Cloudinary
       let errorMessage = 'Unknown Cloudinary error'
       if (cloudinaryError instanceof Error) {
@@ -296,7 +398,7 @@ export async function POST(request: NextRequest) {
         const err = cloudinaryError as { message?: string; error?: { message?: string } }
         errorMessage = err.message || err.error?.message || JSON.stringify(cloudinaryError)
       }
-      
+
       return NextResponse.json(
         { error: `Upload to cloud storage failed: ${errorMessage}` },
         { status: 500 }
@@ -305,9 +407,6 @@ export async function POST(request: NextRequest) {
   } catch (error) {
     console.error('Upload error:', error)
     const errorMessage = error instanceof Error ? error.message : 'Unknown error'
-    return NextResponse.json(
-      { error: `Failed to upload file: ${errorMessage}` },
-      { status: 500 }
-    )
+    return NextResponse.json({ error: `Failed to upload file: ${errorMessage}` }, { status: 500 })
   }
 }

@@ -883,9 +883,18 @@ export default function AdminDashboard() {
               {/* Profile Tab */}
               <ProfileEditor
                 profile={profile}
-                onSave={(updates) => {
-                  updateProfile(updates)
-                  setNotification({ type: 'success', message: 'Profile updated successfully!' })
+                onSave={async (updates) => {
+                  // Only confirm once the change actually reached storage. The
+                  // save itself reports its own outcome through the shared
+                  // portfolio-save-state event shown in the admin header.
+                  const saved = await updateProfile(updates)
+                  if (!saved) {
+                    setNotification({
+                      type: 'error',
+                      message:
+                        'Could not publish the profile. Your photo may have uploaded, but the change was not saved to the live portfolio. Check storage in Vercel and try again.',
+                    })
+                  }
                 }}
               />
             </motion.div>
@@ -1046,7 +1055,7 @@ export default function AdminDashboard() {
 // Profile Editor Component
 interface ProfileEditorProps {
   profile: Profile
-  onSave: (updates: Partial<Profile>) => void
+  onSave: (updates: Partial<Profile>) => void | Promise<void>
 }
 
 const COVER_WIDTH = 1400

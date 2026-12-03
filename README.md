@@ -63,7 +63,7 @@ All secrets are server-side only. Never prefix with `NEXT_PUBLIC_` unless you wa
 | `CLOUDINARY_API_KEY`            | admin    | Media uploader                                                                                                                                                                                    |
 | `CLOUDINARY_API_SECRET`         | admin    | Media uploader                                                                                                                                                                                    | \n  | `GROQ_API_KEY` | AI  | Server-side Groq API key for client Q&A and case-study generation | \n  | `GROQ_MODEL` | optional | Global Groq model override; defaults to `openai/gpt-oss-20b` | \n  | `GROQ_CHAT_MODEL` | optional | Optional chat-specific Groq model override | \n  | `GROQ_CASE_STUDY_MODEL` | optional | Optional case-study-specific Groq model override |
 
-Without `ADMIN_*` or `SESSION_SECRET`, admin login is disabled. Without a contact-form backend, `/api/contact` returns 503. Without Cloudinary, `/api/upload` returns 500. All three are enforced at runtime and logged to the server console in dev.
+Without `ADMIN_*` or `SESSION_SECRET`, admin login is disabled. Without a contact-form backend, `/api/contact` returns 503. `/api/upload` needs at least one media store: images upload to the public Vercel Blob store when it is connected, and Cloudinary is used for video, audio and documents (or as the image fallback). With neither configured, uploads return 503 and the admin shows the reason. All of these are enforced at runtime and logged to the server console in dev.
 
 ## Admin
 
@@ -112,6 +112,7 @@ The UI gracefully falls back (gradient cover, monogram avatar, hidden CV button)
 - [ ] `ADMIN_PASSWORD` is not `admin123`
 - [ ] `NEXT_PUBLIC_SITE_URL` matches the deployed domain (no trailing slash)
 - [ ] Custom domain added in Vercel (Settings → Domains) and DNS pointed at Vercel; until it resolves, canonical tags fall back to the `*.vercel.app` URL via `VERCEL_PROJECT_PRODUCTION_URL`
+- [ ] A public Blob store is connected (image uploads) and/or Cloudinary credentials are set (video, audio, documents)
 - [ ] Cloudinary preset allows unsigned uploads OR you use the signed-upload flow in `/api/upload`
 - [ ] A Web3Forms or Formspree backend is configured and test-verified
 - [ ] CV, profile photo, and project images uploaded via `/admin`
@@ -120,7 +121,7 @@ The UI gracefully falls back (gradient cover, monogram avatar, hidden CV button)
 
 - **Data layer**: Admin-managed content (profile, projects, etc.) lives in `src/lib/*.tsx` React contexts. On first load, each context fetches from `/api/portfolio-data?key=…` (Vercel Blob). Writes POST back to the same endpoint. `localStorage` is a client-side cache only.
 - **Auth**: `src/lib/auth-config.ts` exports `signSession` / `verifySession`. All protected API routes call `isAuthenticated()` from `src/lib/auth-helpers.ts` — do not re-implement cookie parsing.
-- **Media**: All user-uploaded media goes through `/api/upload` → Cloudinary (never the filesystem). Cloudinary URLs are whitelisted in `next.config.js`.\n- **Portfolio AI**: `/api/ai/chat` is server-side only. It loads current Vercel Blob portfolio data, sends a compact grounded context to Groq, limits conversation length, and falls back to the deterministic local portfolio assistant if Groq is unavailable. `/api/ai/case-study` is authenticated and generates editable case-study drafts from saved project records. Never expose `GROQ_API_KEY` to the browser.
+- **Media**: All user-uploaded media goes through `/api/upload` (never the filesystem). Images are stored in the public Vercel Blob store when it is connected, otherwise in Cloudinary; video, audio and documents always use Cloudinary. Both `res.cloudinary.com` and `*.public.blob.vercel-storage.com` are whitelisted in `next.config.js`.\n- **Portfolio AI**: `/api/ai/chat` is server-side only. It loads current Vercel Blob portfolio data, sends a compact grounded context to Groq, limits conversation length, and falls back to the deterministic local portfolio assistant if Groq is unavailable. `/api/ai/case-study` is authenticated and generates editable case-study drafts from saved project records. Never expose `GROQ_API_KEY` to the browser.
 - **PWA**: `public/sw.js` is a network-first service worker registered by `ServiceWorkerRegistrar`. It skips `/api/*` and `/admin`.
 
 ## License

@@ -43,6 +43,8 @@ const envNames = [
   'WEB3FORMS_ACCESS_KEY',
   'PRIVATE_BLOB_READ_WRITE_TOKEN',
   'BLOB_READ_WRITE_TOKEN',
+  'PUBLIC_BLOB_READ_WRITE_TOKEN',
+  'BLOD_READ_WRITE_TOKEN',
   'CLOUDINARY_URL',
   'CLOUDINARY_CLOUD_NAME',
   'CLOUDINARY_API_KEY',
@@ -452,4 +454,109 @@ test('canonical site URL ignores blank values and uses the intended domain', () 
     loadSiteUrl({ NEXT_PUBLIC_SITE_URL: '   ', VERCEL_PROJECT_PRODUCTION_URL: '' }),
     'https://emmanuelinambao.com'
   )
+})
+
+// Upload storage: the profile/cover photo path must work on a deployment that
+// has a public Blob store but no Cloudinary credentials, because that is the
+// store the CMS already publishes portfolio data to.
+const uploadRequest = (file, type) => {
+  const form = new FormData()
+  form.append('file', file)
+  form.append('type', type)
+  return new NextRequest('https://portfolio.example/api/upload', { method: 'POST', body: form })
+}
+
+const pngFile = (name = 'me.png', bytes = 8) =>
+  new File([new Uint8Array(bytes)], name, { type: 'image/png' })
+
+test('profile image upload succeeds using Vercel Blob when Cloudinary is not configured', async () => {
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'blob-token'
+  let putPath = null
+  const api = load('src/app/api/upload/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+    // A partial mock would let the real @vercel/blob (via `import 'server-only'`)
+    // replace these stubs, so every export must be present.
+    '@vercel/blob': {
+      put: async (pathname, file, options) => {
+        putPath = { pathname, size: file.size, contentType: options.contentType }
+        return { url: `https://abc.public.blob.vercel-storage.com/${pathname}`, pathname }
+      },
+      list: async () => ({ blobs: [], cursor: undefined, hasMore: false }),
+      get: async () => null,
+      del: async () => {},
+      head: async () => null,
+      copy: async () => ({ url: '' }),
+      BlobPreconditionFailedError: class extends Error {},
+      BlobStoreNotFoundError: class extends Error {},
+      BlobStoreSuspendedError: class extends Error {},
+      BlobUnknownError: class extends Error {},
+      createMultipartUpload: async () => ({}),
+      createMultipartUploader: () => ({}),
+      uploadPart: async () => ({}),
+      completeMultipartUpload: async () => ({}),
+    },
+  })
+
+  const response = await api.POST(uploadRequest(pngFile(), 'profile'))
+  const result = await response.json()
+
+  assert.equal(response.status, 200)
+  assert.equal(result.success, true)
+  assert.equal(result.storage, 'blob')
+  assert.match(
+    result.url,
+    /^https:\/\/abc\.public\.blob\.vercel-storage\.com\/portfolio\/profile\//
+  )
+  assert.equal(putPath.contentType, 'image/png')
+})
+
+test('upload reports a configuration error when neither Blob nor Cloudinary is set', async () => {
+  const api = load('src/app/api/upload/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+  })
+
+  const response = await api.POST(uploadRequest(pngFile(), 'profile'))
+  const result = await response.json()
+
+  assert.equal(response.status, 503)
+  assert.match(result.error, /not configured/i)
+})
+
+test('non-image uploads require Cloudinary instead of silently failing', async () => {
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'blob-token'
+  const api = load('src/app/api/upload/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+  })
+  const pdf = new File([new Uint8Array(8)], 'cv.pdf', { type: 'application/pdf' })
+
+  const response = await api.POST(uploadRequest(pdf, 'cv'))
+  const result = await response.json()
+
+  assert.equal(response.status, 503)
+  assert.match(result.error, /Cloudinary/i)
+})
+
+test('Blob storage refuses non-image formats and unsupported extensions', async () => {
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'blob-token'
+  const { storeImageInBlob } = load('src/lib/blob-upload.ts', {
+    '@vercel/blob': {
+      put: async () => ({ url: 'https://x.example/a.png', pathname: 'a.png' }),
+      list: async () => ({ blobs: [] }),
+    },
+  })
+  const svg = new File(['<svg/>'], 'logo.svg', { type: 'image/svg+xml' })
+
+  await assert.rejects(() => storeImageInBlob(svg, 'profile'), /Unsupported image format/)
+})
+
+test('Blob storage is skipped (not failed) when no public token is configured', async () => {
+  const { storeImageInBlob } = load('src/lib/blob-upload.ts', {
+    '@vercel/blob': {
+      put: async () => {
+        throw new Error('must not be called')
+      },
+      list: async () => ({ blobs: [] }),
+    },
+  })
+  assert.equal(await storeImageInBlob(pngFile(), 'profile'), null)
 })
