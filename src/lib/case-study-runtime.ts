@@ -1,6 +1,6 @@
 import 'server-only'
 
-import { list } from '@vercel/blob'
+import { blobUrlFromToken } from '@/lib/blob-path'
 import { publicBlobToken } from '@/lib/blob-json'
 import { caseStudies as staticCaseStudies, type CaseStudy } from '@/lib/case-studies'
 
@@ -11,20 +11,16 @@ async function readDynamicCaseStudies(): Promise<CaseStudy[]> {
     const token = publicBlobToken()
     if (!token) return []
 
-    const { blobs } = await list({
-      prefix: DYNAMIC_CASE_STUDIES_PATH,
-      token,
-    })
-
-    if (blobs.length === 0) return []
-
-    const url = new URL(blobs[0].url)
+    // Public reads by URL are not advanced operations; list() is, and it ran on
+    // every case-study view purely to resolve a pathname that never varies.
+    const url = new URL(blobUrlFromToken(DYNAMIC_CASE_STUDIES_PATH, token, 'public'))
     url.searchParams.set('v', String(Date.now()))
 
     const response = await fetch(url, {
       cache: 'no-store',
     })
 
+    if (response.status === 404) return []
     if (!response.ok) {
       console.error('Unable to read published case studies:', response.status)
       return []

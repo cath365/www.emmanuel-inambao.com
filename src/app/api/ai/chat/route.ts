@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { list } from '@vercel/blob'
+import { blobUrlFromToken } from '@/lib/blob-path'
 import { publicBlobToken } from '@/lib/blob-json'
 import { defaultProjects, mergeWithCurrentCatalog } from '@/lib/project-catalog'
 import { caseStudies as staticCaseStudies } from '@/lib/case-studies'
@@ -30,10 +30,9 @@ async function readPortfolioSection(key: string) {
     const token = publicBlobToken()
     if (!token) return null
 
-    const { blobs } = await list({ prefix: blobPath(key), token })
-    if (blobs.length === 0) return null
-
-    const url = new URL(blobs[0].url)
+    // Read the known pathname directly: list() is an advanced operation and this
+    // runs on every chat request that needs published content.
+    const url = new URL(blobUrlFromToken(blobPath(key), token, 'public'))
     url.searchParams.set('v', String(Date.now()))
     const response = await fetch(url, { cache: 'no-store' })
 

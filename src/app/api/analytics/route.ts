@@ -1,13 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { put, list } from '@vercel/blob'
+import { put } from '@vercel/blob'
 import { isAuthenticated } from '@/lib/auth-helpers'
+import { blobUrlFromToken } from '@/lib/blob-path'
+import { storageToken } from '@/lib/blob-json'
 
 function getPrivateBlobToken() {
-  const token = process.env.PRIVATE_BLOB_READ_WRITE_TOKEN?.trim()
-  if (!token) {
-    throw new Error('Private storage is not configured. Connect a private Vercel Blob store to Production and set PRIVATE_BLOB_READ_WRITE_TOKEN.')
-  }
-  return token
+  // Reuse the shared resolver so the store override names
+  // (PRIVATE_BLOB_READ_WRITE_TOKEN and the Vercel-injected equivalents) all work.
+  return storageToken('private')
 }
 
 export interface Visit {
@@ -32,12 +32,15 @@ function blobPath(day: string) {
 
 async function readDay(day: string): Promise<Visit[]> {
   try {
-    const { blobs } = await list({ prefix: blobPath(day), token: getPrivateBlobToken() })
-    if (blobs.length === 0) return []
-    const res = await fetch(blobs[0].url, {
-      headers: { Authorization: `Bearer ${getPrivateBlobToken()}` },
+    const token = getPrivateBlobToken()
+    // No list(): the day file has a fixed name, and list() is an advanced
+    // operation. This used to run once per day per read, and the admin polls
+    // this endpoint every 20 seconds, which alone could exhaust the Hobby quota.
+    const res = await fetch(blobUrlFromToken(blobPath(day), token, 'private'), {
+      headers: { Authorization: `Bearer ${token}` },
       cache: 'no-store',
     })
+    if (res.status === 404) return []
     if (!res.ok) return []
     return await res.json()
   } catch {
@@ -191,15 +194,21 @@ export async function GET(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
 
-  const days = parseInt(request.nextUrl.searchParams.get('days') || '30')
+  const requested = parseInt(request.nextUrl.searchParams.get('days') || '30')
+  // The admin badge asks for "days=1"; clamp so a crafted value cannot fan out
+  // into thousands of store reads in a single request.
+  const days = Number.isFinite(requested) ? Math.min(Math.max(requested, 1), 90) : 30
   const allVisits: Visit[] = []
 
-  for (let i = 0; i < days; i++) {
+  // Read the days concurrently: sequential awaits made a 30-day admin view wait
+  // on 30 round trips before rendering anything.
+  const dayKeys = Array.from({ length: days }, (_, i) => {
     const date = new Date()
     date.setDate(date.getDate() - i)
-    const visits = await readDay(dayKey(date))
-    allVisits.push(...visits)
-  }
+    return dayKey(date)
+  })
+  const dayResults = await Promise.all(dayKeys.map((key) => readDay(key)))
+  for (const visits of dayResults) allVisits.push(...visits)
 
   return NextResponse.json({ visits: allVisits, days })
 }

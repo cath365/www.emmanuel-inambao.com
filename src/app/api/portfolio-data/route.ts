@@ -1,10 +1,10 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { put } from '@vercel/blob'
+import { BlobStoreSuspendedError, put } from '@vercel/blob'
 import { isAuthenticated } from '@/lib/auth-helpers'
 
 import { revalidateTag } from 'next/cache'
 import { readPublicJson, storageError, storageToken } from '@/lib/blob-json'
-import { diagnoseStorage } from '@/lib/blob-diagnostics'
+import { diagnoseStorage, suspendedMessage } from '@/lib/blob-diagnostics'
 import { PORTFOLIO_CACHE_TAG } from '@/lib/portfolio-server'
 
 export const dynamic = 'force-dynamic'
@@ -69,6 +69,19 @@ async function writeSection(key: string, data: unknown) {
 
 class WriteVerificationError extends Error {}
 
+/**
+ * Detects a suspended store from a write failure.
+ *
+ * Matches the SDK error class and the raw message, because the failing call may
+ * be wrapped by the caller and the class can be lost across that boundary.
+ */
+function isStoreSuspended(error: unknown): boolean {
+  if (error instanceof BlobStoreSuspendedError) return true
+  const text =
+    error instanceof Error ? `${error.name} ${error.message}` : String(error ?? '')
+  return /suspended/i.test(text)
+}
+
 export async function GET(request: NextRequest) {
   const key = request.nextUrl.searchParams.get('key')
   if (!key || !ALLOWED_KEYS.includes(key)) {
@@ -117,6 +130,17 @@ export async function POST(request: NextRequest) {
     // with "check that PUBLIC_BLOB_READ_WRITE_TOKEN belongs to the public store"
     // for every failure, including validation and transient errors, which sent
     // people hunting through Vercel env vars for a problem that was not there.
+    // A suspended store rejects writes while list()/head() keep succeeding, so
+    // the write error itself is the most direct evidence. Check it first: the
+    // generic "safe to retry" branch below is actively misleading here, because
+    // retrying cannot succeed until the suspension lifts.
+    if (isStoreSuspended(error)) {
+      return NextResponse.json(
+        { error: suspendedMessage('public'), reason: 'suspended' },
+        { status: 503 }
+      )
+    }
+
     const diagnosis = await diagnoseStorage('public')
     if (!diagnosis.ok) {
       return NextResponse.json(

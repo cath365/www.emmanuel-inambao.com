@@ -1,6 +1,6 @@
 import 'server-only'
 import { unstable_cache } from 'next/cache'
-import { list } from '@vercel/blob'
+import { blobUrlFromToken } from '@/lib/blob-path'
 import { publicBlobToken } from '@/lib/blob-json'
 
 // Saved admin content is rendered into the HTML so crawlers and link previews see it,
@@ -15,15 +15,16 @@ async function readSection(key: string): Promise<unknown> {
   const token = publicBlobToken()
   if (!token) return undefined
   const path = `data/portfolio/${key}.json`
-  const { blobs } = await list({ prefix: path, token })
-  const blob = blobs.find(item => item.pathname === path)
-  if (!blob) return null
 
+  // Read the URL directly instead of calling list() first. list() is a billable
+  // advanced operation on every plan and the single largest source of Blob
+  // quota burn on this site; a public read costs a CDN request instead.
   // The query string bypasses the Blob CDN copy so a fresh save is read after revalidation.
   // A non-zero revalidate (instead of no-store) keeps pages statically cacheable.
-  const url = new URL(blob.url)
+  const url = new URL(blobUrlFromToken(path, token, 'public'))
   url.searchParams.set('v', String(Date.now()))
   const response = await fetch(url, { next: { revalidate: 300 }, signal: AbortSignal.timeout(8000) })
+  if (response.status === 404) return null
   if (!response.ok) throw new Error(`Blob read failed with status ${response.status}`)
   return response.json()
 }

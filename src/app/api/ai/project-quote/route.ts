@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { list } from '@vercel/blob'
+import { blobUrlFromToken } from '@/lib/blob-path'
 import { publicBlobToken } from '@/lib/blob-json'
 import { createGroqCompletion } from '@/lib/groq'
 import { marketRangeSummary, resolveMarketPricing } from '@/lib/market-pricing'
@@ -27,13 +27,8 @@ async function readMarketPricing() {
     const token = publicBlobToken()
     if (!token) return resolveMarketPricing(null)
 
-    const { blobs } = await list({
-      prefix: 'data/portfolio/marketPricing.json',
-      token,
-    })
-    if (blobs.length === 0) return resolveMarketPricing(null)
-
-    const url = new URL(blobs[0].url)
+    // Publish path is fixed, so no list() is needed (and list() is billable).
+    const url = new URL(blobUrlFromToken('data/portfolio/marketPricing.json', token, 'public'))
     url.searchParams.set('v', String(Date.now()))
     const response = await fetch(url, { cache: 'no-store' })
     if (!response.ok) return resolveMarketPricing(null)

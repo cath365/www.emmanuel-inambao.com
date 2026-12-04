@@ -1,5 +1,6 @@
 import 'server-only'
-import { get, list, put, BlobPreconditionFailedError } from '@vercel/blob'
+import { get, put, BlobPreconditionFailedError } from '@vercel/blob'
+import { blobUrlFromToken } from '@/lib/blob-path'
 
 // Store-connection tokens win over BLOB_READ_WRITE_TOKEN so a stale manually-pasted token
 // can't shadow them. Production's public store is currently connected with the "BLOD" prefix.
@@ -25,12 +26,13 @@ export function storageError(access: 'public' | 'private') {
 }
 
 export async function readPublicJson<T>(path: string): Promise<T | null> {
-  const { blobs } = await list({ prefix: path, token: storageToken('public') })
-  const blob = blobs.find(item => item.pathname === path)
-  if (!blob) return null
-  const url = new URL(blob.url)
+  const token = storageToken('public')
+  // No list() here: it would cost one of the Hobby plan's 2,000 advanced
+  // operations per 30 days merely to resolve a pathname we already know.
+  const url = new URL(blobUrlFromToken(path, token, 'public'))
   url.searchParams.set('v', String(Date.now()))
   const response = await fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(10000) })
+  if (response.status === 404) return null
   if (!response.ok) throw new Error(storageError('public'))
   return response.json()
 }

@@ -1,5 +1,9 @@
 'use client'
 
+// How often the admin dashboard re-reads its live badges. Each refresh hits
+// storage-backed endpoints, so this is a cost/quota decision, not a UX one.
+const ADMIN_POLL_MS = 60_000
+
 import IntegrationStatus from '@/components/admin/IntegrationStatus'
 
 import { useState, useEffect, useRef } from 'react'
@@ -288,12 +292,19 @@ export default function AdminDashboard() {
     }
   }, [notification])
 
-  // Live tab badges: refresh every 20s and when tab regains focus.
+  // Live tab badges: refresh when the tab regains focus, plus a slow poll.
+  //
+  // These polls hit endpoints that read the Blob store, and on the Hobby plan
+  // that store rejects writes once 2,000 advanced operations are used in 30
+  // days. Refreshing every 10-20 seconds from an open tab was enough to burn
+  // that alone, so the interval is deliberately slow and pauses while hidden.
   useEffect(() => {
     if (!isAuthenticated) return
 
     loadLiveBadges()
-    const intervalId = setInterval(loadLiveBadges, 20000)
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') loadLiveBadges()
+    }, ADMIN_POLL_MS)
 
     const onFocus = () => loadLiveBadges()
     const onVisibility = () => {
@@ -2204,7 +2215,9 @@ function ServiceLeadsPanel() {
     loadLeads()
 
     // Keep panel live without requiring manual refresh.
-    const intervalId = setInterval(() => loadLeads(true), 10000)
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') loadLeads(true)
+    }, ADMIN_POLL_MS)
     const onFocus = () => loadLeads(true)
     const onVisibility = () => {
       if (document.visibilityState === 'visible') loadLeads(true)
@@ -2588,7 +2601,9 @@ function BookingsPanel() {
     loadBookings()
 
     // Keep panel live without requiring manual refresh.
-    const intervalId = setInterval(() => loadBookings(true), 10000)
+    const intervalId = setInterval(() => {
+      if (document.visibilityState === 'visible') loadBookings(true)
+    }, ADMIN_POLL_MS)
     const onFocus = () => loadBookings(true)
     const onVisibility = () => {
       if (document.visibilityState === 'visible') loadBookings(true)

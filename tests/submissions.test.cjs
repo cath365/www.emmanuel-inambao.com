@@ -729,13 +729,21 @@ test('GitHub repo count comes from the profile, not from the capped list', async
 
 // Storage diagnosis replaces the old guesswork: the message must reflect what
 // was actually verified, never assume a missing or mismatched token.
-const blobMock = (listImpl) => ({
+const blobMock = (probeImpl) => ({
   '@vercel/blob': {
-    list: listImpl,
+    // diagnoseStorage() probes with head(), not list(): a list() succeeds even
+    // while a store is suspended and refusing writes, and list() is a billable
+    // advanced operation.
+    head: probeImpl,
+    list: async () => ({ blobs: [] }),
     get: async () => null,
     put: async () => ({ url: '', pathname: '' }),
     del: async () => {},
-    head: async () => null,
+    BlobError: class extends Error {},
+    BlobNotFoundError: class extends Error {},
+    BlobStoreSuspendedError: class extends Error {
+      constructor() { super('Vercel Blob: This store has been suspended.') }
+    },
     BlobPreconditionFailedError: class extends Error {},
   },
 })
@@ -781,6 +789,107 @@ test('a rejected token is reported as invalid-token', async () => {
   assert.match(result.message, /rejected/)
 })
 
+test('a suspended store is reported as suspended, with the quota explanation', async () => {
+  // A suspended store still answers list()/head() successfully, so a read-only
+  // probe used to report it healthy. Only the write fails, which is how the
+  // admin ended up saying a rejected save "is safe to retry".
+  const error = Object.assign(new Error('Vercel Blob: This store has been suspended.'), {
+    name: 'BlobStoreSuspendedError',
+  })
+  const { diagnoseStorage } = load(
+    'src/lib/blob-diagnostics.ts',
+    blobMock(async () => {
+      throw error
+    })
+  )
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'token'
+  const result = await diagnoseStorage('public')
+  assert.equal(result.ok, false)
+  assert.equal(result.reason, 'suspended')
+  assert.match(result.message, /suspended/)
+  assert.match(result.message, /advanced operations/, 'name the limit that causes it')
+  assert.doesNotMatch(result.message, /belongs to the public Blob store/, 'do not guess')
+})
+
+test('diagnosing a store uses head(), never the billable list()', async () => {
+  let listed = 0
+  let headed = 0
+  const { diagnoseStorage } = load('src/lib/blob-diagnostics.ts', {
+    '@vercel/blob': {
+      head: async () => {
+        headed++
+        throw Object.assign(new Error('Vercel Blob: not found'), { name: 'BlobNotFoundError' })
+      },
+      list: async () => {
+        listed++
+        return { blobs: [] }
+      },
+      BlobError: class extends Error {},
+      BlobNotFoundError: class extends Error {},
+      BlobStoreSuspendedError: class extends Error {},
+    },
+  })
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'token'
+  const result = await diagnoseStorage('public')
+  // A missing probe blob still proves the store answered.
+  assert.equal(result.ok, true)
+  assert.equal(result.reason, 'ok')
+  assert.equal(headed, 1)
+  assert.equal(listed, 0, 'diagnostics must not spend advanced operations')
+})
+
+test('blob URLs are derived from the token without an API call', async () => {
+  // Vercel Blob bills list() as an advanced operation (2,000/month on Hobby),
+  // and it was only ever used to turn a known pathname into a URL.
+  const { blobUrlFromToken } = load('src/lib/blob-path.ts', {
+    '@vercel/blob': { BlobError: class extends Error {} },
+  })
+  const token = 'vercel_blob_rw_store_abc123_secret'
+  assert.equal(
+    blobUrlFromToken('data/portfolio/profile.json', token, 'public'),
+    'https://store.public.blob.vercel-storage.com/data/portfolio/profile.json'
+  )
+  assert.equal(
+    blobUrlFromToken('data/analytics/2026-01-01.json', token, 'private'),
+    'https://store.private.blob.vercel-storage.com/data/analytics/2026-01-01.json'
+  )
+})
+
+test('a publish blocked by a suspended store says so instead of asking for a retry', async () => {
+  const api = load('src/app/api/portfolio-data/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+    '@/lib/blob-diagnostics': {
+      // Reads succeed even while suspended, so this must not be the decider.
+      diagnoseStorage: async () => ({ ok: true, access: 'public', reason: 'ok', message: '' }),
+      suspendedMessage: () =>
+        'The public Blob store is suspended, so nothing can be written to it.',
+    },
+    '@/lib/blob-json': {
+      storageError: () => 'should not be used',
+      readPublicJson: async () => null,
+      storageToken: () => 'token',
+    },
+    '@vercel/blob': {
+      put: async () => {
+        throw new Error('Vercel Blob: This store has been suspended.')
+      },
+      list: async () => ({ blobs: [] }),
+      get: async () => null,
+      del: async () => {},
+      BlobStoreSuspendedError: class extends Error {},
+      BlobPreconditionFailedError: class extends Error {},
+    },
+  })
+  const response = await api.POST(
+    request('portfolio-data', { key: 'profile', data: { name: 'x' } })
+  )
+  const body = await response.json()
+  assert.equal(response.status, 503)
+  assert.equal(body.reason, 'suspended')
+  assert.match(body.error, /suspended/)
+  assert.doesNotMatch(body.error, /safe to retry/, 'retrying cannot lift a suspension')
+})
+
 test('a healthy store reports ok', async () => {
   const { diagnoseStorage } = load(
     'src/lib/blob-diagnostics.ts',
@@ -798,6 +907,7 @@ test('a failing publish does not blame the token when the store is healthy', asy
     '@/lib/auth-helpers': { isAuthenticated: async () => true },
     '@/lib/blob-diagnostics': {
       diagnoseStorage: async () => ({ ok: true, access: 'public', reason: 'ok', message: '' }),
+      suspendedMessage: () => 'The public Blob store is suspended.',
     },
     '@/lib/blob-json': {
       storageError: () => 'should not be used',
@@ -811,6 +921,9 @@ test('a failing publish does not blame the token when the store is healthy', asy
       list: async () => ({ blobs: [] }),
       get: async () => null,
       del: async () => {},
+      BlobStoreSuspendedError: class extends Error {
+        constructor() { super('Vercel Blob: This store has been suspended.') }
+      },
       BlobPreconditionFailedError: class extends Error {},
     },
   })
@@ -833,6 +946,7 @@ test('a failing publish reports the verified storage reason when the store is br
         reason: 'store-not-found',
         message: 'The public Blob store this token points at no longer exists.',
       }),
+      suspendedMessage: () => 'The public Blob store is suspended.',
     },
     '@/lib/blob-json': {
       storageError: () => 'legacy guess',
@@ -846,6 +960,9 @@ test('a failing publish reports the verified storage reason when the store is br
       list: async () => ({ blobs: [] }),
       get: async () => null,
       del: async () => {},
+      BlobStoreSuspendedError: class extends Error {
+        constructor() { super('Vercel Blob: This store has been suspended.') }
+      },
       BlobPreconditionFailedError: class extends Error {},
     },
   })

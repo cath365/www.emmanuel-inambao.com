@@ -1,5 +1,5 @@
 import 'server-only'
-import { list } from '@vercel/blob'
+import { BlobNotFoundError, head } from '@vercel/blob'
 import { publicBlobToken, storageToken } from '@/lib/blob-json'
 
 // Replaces the old storageError() guesswork. The previous message asserted that
@@ -21,6 +21,23 @@ export type StorageDiagnosis = {
     | 'unknown'
   message: string
   tokenHint?: string
+}
+
+/**
+ * The single explanation used everywhere a suspension is reported.
+ *
+ * Wording matters here: on a Hobby plan the store rejects writes while
+ * list()/head() keep succeeding, which is exactly how the admin used to end up
+ * telling people their change "is safe to retry" when retrying could never work.
+ */
+export function suspendedMessage(access: 'public' | 'private'): string {
+  return (
+    `The ${access} Blob store is suspended, so nothing can be written to it. On the Hobby plan this ` +
+    `happens when a usage limit is exceeded (most often the 2,000 advanced operations per 30 days). ` +
+    `Access resumes automatically when that window rolls off, or immediately on the Pro plan. ` +
+    `Your existing data is preserved. Reads and metadata checks can still succeed while writes are ` +
+    `blocked, so retrying the save will not help — saving works again once the suspension lifts.`
+  )
 }
 
 function hintFor(access: 'public' | 'private'): string {
@@ -64,7 +81,31 @@ export async function diagnoseStorage(access: 'public' | 'private'): Promise<Sto
   }
 
   try {
-    await list({ token, limit: 1, ...(access === 'private' ? { access: 'private' as const } : {}) })
+    // Probe with head() on a path that is never written. head() is a *simple*
+    // operation, while list() is an advanced one on every plan - and diagnosing
+    // a failure should not consume the very quota that caused it.
+    //
+    // A 404 (BlobNotFoundError) still proves the store answered, which is what
+    // this check is for.
+    try {
+      await head('data/.storage-probe', { token })
+    } catch (probeError) {
+      const name = (probeError as { name?: string } | null)?.name ?? ''
+      const text = blobErrorCode(probeError)
+      // A missing *blob* proves the store answered, which is all this check
+      // needs. A missing *store* does not, and its error name
+      // ("BlobStoreNotFoundError") also contains "notfound", so the store-level
+      // failures have to be excluded explicitly before trusting the match.
+      const storeBroken =
+        /store[\s_-]*not[\s_-]*found|storenotfound|suspended|forbidden|unauthorized|access denied/.test(
+          text
+        )
+      const blobMissing =
+        probeError instanceof BlobNotFoundError ||
+        name === 'BlobNotFoundError' ||
+        /blobnotfounderror|(^|[^a-z])not_found/.test(text)
+      if (!blobMissing || storeBroken) throw probeError
+    }
     return { ok: true, access, reason: 'ok', message: `The ${access} Blob store is reachable.` }
   } catch (error) {
     const code = blobErrorCode(error)
@@ -89,12 +130,7 @@ export async function diagnoseStorage(access: 'public' | 'private'): Promise<Sto
       }
     }
     if (code.includes('suspended')) {
-      return {
-        ok: false,
-        access,
-        reason: 'suspended',
-        message: `The ${access} Blob store is suspended. Check its status in the Vercel dashboard and reconnect it.`,
-      }
+      return { ok: false, access, reason: 'suspended', message: suspendedMessage(access) }
     }
     if (
       code.includes('forbidden') ||

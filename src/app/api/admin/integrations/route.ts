@@ -1,18 +1,24 @@
 import { NextResponse } from 'next/server'
-import { list } from '@vercel/blob'
 import { isAuthenticated } from '@/lib/auth-helpers'
-import { storageToken, storageError } from '@/lib/blob-json'
+import { diagnoseStorage } from '@/lib/blob-diagnostics'
 import { emailConfiguration } from '@/lib/notifications'
 import { cloudinaryConfig } from '@/lib/cloudinary-config'
 
 export const dynamic = 'force-dynamic'
 export async function GET() {
   if (!(await isAuthenticated())) return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
+  // Use the real diagnosis: a plain list() succeeds even while the store is
+  // suspended and refusing writes, which is what made this panel report a
+  // healthy store during a suspension.
   const checks = await Promise.all((['public', 'private'] as const).map(async access => {
-    try {
-      await list({ token: storageToken(access), limit: 1 })
-      return { name: `${access} Blob`, ok: true, detail: 'Token accepted for reads. Store access mode and writes still need a save check.' }
-    } catch { return { name: `${access} Blob`, ok: false, detail: storageError(access) } }
+    const diagnosis = await diagnoseStorage(access)
+    return {
+      name: `${access} Blob`,
+      ok: diagnosis.ok,
+      detail: diagnosis.ok
+        ? 'The store answered. Writes are still confirmed by saving something.'
+        : diagnosis.message,
+    }
   }))
   const email = emailConfiguration()
   checks.push({ name: 'Owner email notifications', ok: Object.values(email).some(Boolean),

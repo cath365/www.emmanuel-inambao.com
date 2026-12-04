@@ -1,5 +1,6 @@
-import { put } from '@vercel/blob'
+import { BlobStoreSuspendedError, put } from '@vercel/blob'
 import { publicBlobToken } from '@/lib/blob-json'
+import { suspendedMessage } from '@/lib/blob-diagnostics'
 
 // Vercel rejects function request bodies over ~4.5MB. This module only ever
 // receives files the client already shrank below that limit (see admin-upload.ts).
@@ -124,6 +125,11 @@ export async function storeImageInBlob(
     })
     return { url: blob.url, pathname: blob.pathname, size: file.size, contentType }
   } catch (error) {
+    // Name the real cause instead of always blaming the connection: a
+    // suspended store still looks connected, it just refuses writes.
+    const suspended =
+      error instanceof BlobStoreSuspendedError || /suspended/i.test(errorMessage(error))
+    if (suspended) throw new Error(suspendedMessage('public'))
     throw new Error(
       `Blob storage is unavailable. Check that the public Blob store is connected to Production. (${errorMessage(error)})`
     )
