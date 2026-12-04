@@ -975,6 +975,199 @@ test('a failing publish reports the verified storage reason when the store is br
   assert.match(body.error, /no longer exists/)
 })
 
+test('a failed analytics read cannot overwrite that day with a single visit', async () => {
+  // readDay() used to return [] on any failure, and the write appended to it:
+  // one transient error silently truncated a whole day of history down to the
+  // one visit being recorded.
+  let wrote = 0
+  const api = load('src/app/api/analytics/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => false },
+    '@/lib/blob-path': {
+      blobUrlFromToken: () => 'https://store.private.blob.vercel-storage.com/x',
+    },
+    '@/lib/blob-json': { storageToken: () => 'token' },
+    '@vercel/blob': {
+      put: async () => {
+        wrote++
+        return { url: '', pathname: '' }
+      },
+    },
+  })
+  process.env.PRIVATE_BLOB_READ_WRITE_TOKEN = 'token'
+  global.fetch = async () => new Response('boom', { status: 500 })
+
+  const response = await api.POST(
+    new Request('https://x/api/analytics', {
+      method: 'POST',
+      headers: { 'user-agent': 'Mozilla/5.0', 'content-type': 'application/json' },
+      body: JSON.stringify({ page: '/', sessionId: 's1' }),
+    })
+  )
+  const body = await response.json()
+  assert.equal(wrote, 0, 'must not write when the existing day could not be read')
+  assert.equal(body.ok, false)
+  assert.equal(body.reason, 'read-failed')
+})
+
+test('an analytics day that reads successfully is still appended to', async () => {
+  const written = []
+  const api = load('src/app/api/analytics/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => false },
+    '@/lib/blob-path': {
+      blobUrlFromToken: () => 'https://store.private.blob.vercel-storage.com/x',
+    },
+    '@/lib/blob-json': { storageToken: () => 'token' },
+    '@vercel/blob': {
+      put: async (path, body) => {
+        written.push(JSON.parse(body))
+        return { url: '', pathname: path }
+      },
+    },
+  })
+  process.env.PRIVATE_BLOB_READ_WRITE_TOKEN = 'token'
+  global.fetch = async () =>
+    new Response(
+      JSON.stringify([
+        { id: 'old', sessionId: 'other', page: '/cv', timestamp: new Date().toISOString() },
+      ]),
+      { status: 200, headers: { 'content-type': 'application/json' } }
+    )
+
+  const response = await api.POST(
+    new Request('https://x/api/analytics', {
+      method: 'POST',
+      headers: { 'user-agent': 'Mozilla/5.0', 'content-type': 'application/json' },
+      body: JSON.stringify({ page: '/', sessionId: 's9' }),
+    })
+  )
+  assert.equal(response.status, 200)
+  assert.equal(written.length, 1, 'the day is written once')
+  assert.equal(written[0].length, 2, 'the existing visit is preserved alongside the new one')
+})
+
+test('a publish can carry an ETag so a stale save is rejected instead of clobbering', async () => {
+  let seenPutOptions = null
+  const api = load('src/app/api/portfolio-data/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+    '@/lib/blob-diagnostics': {
+      diagnoseStorage: async () => ({ ok: true, access: 'public', reason: 'ok', message: '' }),
+      suspendedMessage: () => 'suspended',
+    },
+    '@/lib/blob-json': {
+      storageError: () => 'x',
+      readPublicJson: async () => null,
+      storageToken: () => 'token',
+    },
+    '@/lib/portfolio-server': { PORTFOLIO_CACHE_TAG: 'portfolio-data' },
+    'next/cache': { revalidateTag: () => {} },
+    '@vercel/blob': {
+      put: async (path, body, options) => {
+        seenPutOptions = options
+        return {
+          url: 'https://store.public.blob.vercel-storage.com/p',
+          pathname: path,
+          etag: 'etag-new',
+        }
+      },
+      head: async () => ({ etag: 'etag-current' }),
+      list: async () => ({ blobs: [] }),
+      get: async () => null,
+      del: async () => {},
+      BlobStoreSuspendedError: class extends Error {},
+      BlobPreconditionFailedError: class extends Error {},
+    },
+  })
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'token'
+  global.fetch = async () => new Response('{"name":"x"}', { status: 200 })
+
+  const response = await api.POST(
+    request('portfolio-data', { key: 'profile', data: { name: 'x' }, expectedEtag: 'etag-current' })
+  )
+  const body = await response.json()
+  assert.equal(response.status, 200)
+  assert.equal(seenPutOptions.ifMatch, 'etag-current', 'the precondition reaches put()')
+  assert.equal(body.etag, 'etag-new', 'the new ETag is returned for the next save')
+})
+
+test('a save without an ETag keeps the previous last-one-wins behaviour', async () => {
+  // Opting in must be optional: existing callers must not start failing.
+  let seenPutOptions = null
+  const api = load('src/app/api/portfolio-data/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+    '@/lib/blob-diagnostics': {
+      diagnoseStorage: async () => ({ ok: true, access: 'public', reason: 'ok', message: '' }),
+      suspendedMessage: () => 'suspended',
+    },
+    '@/lib/blob-json': {
+      storageError: () => 'x',
+      readPublicJson: async () => null,
+      storageToken: () => 'token',
+    },
+    '@/lib/portfolio-server': { PORTFOLIO_CACHE_TAG: 'portfolio-data' },
+    'next/cache': { revalidateTag: () => {} },
+    '@vercel/blob': {
+      put: async (path, body, options) => {
+        seenPutOptions = options
+        return { url: 'https://store.public.blob.vercel-storage.com/p', pathname: path, etag: 'e' }
+      },
+      head: async () => ({ etag: 'e' }),
+      list: async () => ({ blobs: [] }),
+      get: async () => null,
+      del: async () => {},
+      BlobStoreSuspendedError: class extends Error {},
+      BlobPreconditionFailedError: class extends Error {},
+    },
+  })
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'token'
+  // Echo exactly what put() received: the route verifies the read-back, so a
+  // mismatched body would fail for a different reason than the one under test.
+  let writtenBody = null
+  global.fetch = async () => new Response(writtenBody, { status: 200 })
+  const payload = { name: 'y' }
+  writtenBody = JSON.stringify(payload)
+  const response = await api.POST(request('portfolio-data', { key: 'profile', data: payload }))
+  assert.equal(response.status, 200)
+  assert.equal(seenPutOptions.ifMatch, undefined, 'no precondition when the client sends no ETag')
+})
+
+test('a conflicting save reports 409 and tells the admin to reload, not retry', async () => {
+  class PreconditionFailed extends Error {}
+  const api = load('src/app/api/portfolio-data/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+    '@/lib/blob-diagnostics': {
+      diagnoseStorage: async () => ({ ok: true, access: 'public', reason: 'ok', message: '' }),
+      suspendedMessage: () => 'suspended',
+    },
+    '@/lib/blob-json': {
+      storageError: () => 'x',
+      readPublicJson: async () => null,
+      storageToken: () => 'token',
+    },
+    '@/lib/portfolio-server': { PORTFOLIO_CACHE_TAG: 'portfolio-data' },
+    'next/cache': { revalidateTag: () => {} },
+    '@vercel/blob': {
+      put: async () => {
+        throw new PreconditionFailed('Vercel Blob: Precondition failed: ETag mismatch.')
+      },
+      head: async () => ({ etag: 'e' }),
+      list: async () => ({ blobs: [] }),
+      get: async () => null,
+      del: async () => {},
+      BlobStoreSuspendedError: class extends Error {},
+      BlobPreconditionFailedError: PreconditionFailed,
+    },
+  })
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'token'
+  const response = await api.POST(
+    request('portfolio-data', { key: 'profile', data: { name: 'z' }, expectedEtag: 'stale' })
+  )
+  const body = await response.json()
+  assert.equal(response.status, 409)
+  assert.equal(body.reason, 'conflict')
+  assert.match(body.error, /another tab/)
+  assert.doesNotMatch(body.error, /safe to retry/)
+})
+
 test('blog dates render as the stored calendar day, not shifted by timezone', () => {
   // A bare YYYY-MM-DD parses as UTC midnight. Formatting it without pinning a
   // timezone renders the previous day for anyone behind UTC, which is how a

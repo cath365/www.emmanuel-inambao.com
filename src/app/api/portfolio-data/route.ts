@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { BlobStoreSuspendedError, put } from '@vercel/blob'
+import { BlobPreconditionFailedError, BlobStoreSuspendedError, head, put } from '@vercel/blob'
 import { isAuthenticated } from '@/lib/auth-helpers'
 
 import { revalidateTag } from 'next/cache'
@@ -34,7 +34,34 @@ async function readSection(key: string) {
   return readPublicJson<unknown>(blobPath(key))
 }
 
-async function writeSection(key: string, data: unknown) {
+/**
+ * Current ETag for a published section, or undefined when nothing is stored.
+ *
+ * head() is a simple operation, so this stays cheap; a missing blob simply means
+ * there is no previous version to conflict with.
+ */
+async function readSectionEtag(key: string): Promise<string | undefined> {
+  try {
+    const info = await head(blobPath(key), { token: storageToken('public') })
+    return info?.etag || undefined
+  } catch {
+    return undefined
+  }
+}
+
+/**
+ * Writes one published section.
+ *
+ * `expectedEtag` opts into compare-and-swap. Without it the write keeps its
+ * previous last-one-wins behaviour, so nothing that works today starts failing;
+ * clients that send an ETag instead get conflict detection, which is what stops
+ * two open admin tabs from silently overwriting each other.
+ */
+async function writeSection(
+  key: string,
+  data: unknown,
+  expectedEtag?: string
+): Promise<string | undefined> {
   const token = storageToken('public')
 
   const payload = JSON.stringify(data)
@@ -44,6 +71,8 @@ async function writeSection(key: string, data: unknown) {
     allowOverwrite: true,
     contentType: 'application/json',
     token,
+    // put() returns the new ETag either way; only the precondition is conditional.
+    ...(expectedEtag ? { ifMatch: expectedEtag } : {}),
   })
 
   // Read back what was just written. If this does not match, the save did not
@@ -65,6 +94,8 @@ async function writeSection(key: string, data: unknown) {
       'The file was written but the stored copy still shows the previous version.'
     )
   }
+
+  return blob.etag
 }
 
 class WriteVerificationError extends Error {}
@@ -77,8 +108,7 @@ class WriteVerificationError extends Error {}
  */
 function isStoreSuspended(error: unknown): boolean {
   if (error instanceof BlobStoreSuspendedError) return true
-  const text =
-    error instanceof Error ? `${error.name} ${error.message}` : String(error ?? '')
+  const text = error instanceof Error ? `${error.name} ${error.message}` : String(error ?? '')
   return /suspended/i.test(text)
 }
 
@@ -88,8 +118,14 @@ export async function GET(request: NextRequest) {
     return NextResponse.json(null)
   }
   let data
+  // Only populated for signed-in admins: the ETag is a write token and has no
+  // meaning to public readers.
+  let etag: string | undefined
   try {
     data = await readSection(key)
+    if (request.nextUrl.searchParams.get('etag') === '1' && (await isAuthenticated())) {
+      etag = await readSectionEtag(key)
+    }
   } catch (error) {
     console.error('Portfolio data read failed:', error)
     if (await isAuthenticated())
@@ -99,6 +135,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(data, {
     headers: {
       'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
+      ...(etag ? { 'X-Blob-Etag': etag } : {}),
     },
   })
 }
@@ -108,14 +145,18 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Unauthorized' }, { status: 401 })
   }
   try {
-    const { key, data } = await request.json()
+    const { key, data, expectedEtag } = await request.json()
     if (!key || !ALLOWED_KEYS.includes(key)) {
       return NextResponse.json({ error: 'Invalid key' }, { status: 400 })
     }
-    await writeSection(key, data)
+    const etag = await writeSection(
+      key,
+      data,
+      typeof expectedEtag === 'string' && expectedEtag ? expectedEtag : undefined
+    )
     revalidateTag(PORTFOLIO_CACHE_TAG)
     return NextResponse.json(
-      { success: true, key, publishedAt: new Date().toISOString() },
+      { success: true, key, etag, publishedAt: new Date().toISOString() },
       {
         headers: {
           'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
@@ -134,6 +175,24 @@ export async function POST(request: NextRequest) {
     // the write error itself is the most direct evidence. Check it first: the
     // generic "safe to retry" branch below is actively misleading here, because
     // retrying cannot succeed until the suspension lifts.
+    // A failed compare-and-swap means someone else saved this section first.
+    // That is not a transient failure, and retrying blindly would overwrite
+    // their change, so it gets its own status code and a clear instruction.
+    if (
+      error instanceof BlobPreconditionFailedError ||
+      /precondition failed|etag mismatch/i.test(message)
+    ) {
+      return NextResponse.json(
+        {
+          error:
+            'This section was changed in another tab or window while you were editing. ' +
+            'Reload to see the current version, then reapply your edit.',
+          reason: 'conflict',
+        },
+        { status: 409 }
+      )
+    }
+
     if (isStoreSuspended(error)) {
       return NextResponse.json(
         { error: suspendedMessage('public'), reason: 'suspended' },

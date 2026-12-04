@@ -45,3 +45,7 @@ next-env.d.ts
 *.swp
 *.swo
 .env*.local
+
+# Local storage backups — contain private lead/booking/subscriber data
+backups/
+.env.backup

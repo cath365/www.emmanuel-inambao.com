@@ -16,7 +16,9 @@
     "test:e2e:ui": "playwright test --ui",
     "gen:icons": "node scripts/gen-icons.mjs",
     "eval:ai": "node scripts/ai-eval.mjs",
-    "test:submissions": "node --test tests/submissions.test.cjs"
+    "test:submissions": "node --test tests/submissions.test.cjs tests/backup-blob.test.cjs",
+    "backup:blob": "node scripts/backup-blob.mjs",
+    "backup:blob:inventory": "node scripts/backup-blob.mjs --inventory"
   },
   "dependencies": {
     "@emailjs/browser": "^4.4.1",

@@ -30,7 +30,15 @@ function blobPath(day: string) {
   return `data/analytics/${day}.json`
 }
 
-async function readDay(day: string): Promise<Visit[]> {
+/**
+ * Reads one day of visits.
+ *
+ * Returns `null` when the day could not be read, and `[]` only when it genuinely
+ * has no data. The distinction decides whether appending a visit may overwrite
+ * the day: returning `[]` for a failed read made the next write truncate that
+ * day's history down to a single visit.
+ */
+async function readDay(day: string): Promise<Visit[] | null> {
   try {
     const token = getPrivateBlobToken()
     // No list(): the day file has a fixed name, and list() is an advanced
@@ -41,10 +49,19 @@ async function readDay(day: string): Promise<Visit[]> {
       cache: 'no-store',
     })
     if (res.status === 404) return []
-    if (!res.ok) return []
-    return await res.json()
-  } catch {
-    return []
+    if (!res.ok) {
+      console.error(`Analytics read failed for ${day}: HTTP ${res.status}`)
+      return null
+    }
+    const parsed = await res.json()
+    if (!Array.isArray(parsed)) {
+      console.error(`Analytics read for ${day} was not an array; refusing to treat it as empty.`)
+      return null
+    }
+    return parsed
+  } catch (error) {
+    console.error(`Analytics read failed for ${day}:`, error)
+    return null
   }
 }
 
@@ -144,12 +161,9 @@ export async function POST(request: NextRequest) {
     }
 
     const country = decodeURIComponent(
-      request.headers.get('x-vercel-ip-country') ||
-      request.headers.get('cf-ipcountry') || 'Unknown'
+      request.headers.get('x-vercel-ip-country') || request.headers.get('cf-ipcountry') || 'Unknown'
     )
-    const city = decodeURIComponent(
-      request.headers.get('x-vercel-ip-city') || 'Unknown'
-    )
+    const city = decodeURIComponent(request.headers.get('x-vercel-ip-city') || 'Unknown')
 
     const visit: Visit = {
       id: `v-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
@@ -166,9 +180,15 @@ export async function POST(request: NextRequest) {
     const day = dayKey(new Date())
     const existing = await readDay(day)
 
+    // Never append to a day that could not be read: `existing` would be empty
+    // and the write below would replace the whole day with this one visit.
+    // Dropping one page view is recoverable; destroying the day's history is not.
+    if (existing === null) return NextResponse.json({ ok: false, reason: 'read-failed' })
+
     // Deduplicate: same session + same page within 5 minutes
     const recent = existing.find(
-      v => v.sessionId === visit.sessionId &&
+      (v) =>
+        v.sessionId === visit.sessionId &&
         v.page === visit.page &&
         Date.now() - new Date(v.timestamp).getTime() < 5 * 60 * 1000
     )
@@ -177,7 +197,7 @@ export async function POST(request: NextRequest) {
     await writeDay(day, [visit, ...existing])
 
     // Notify only on the first tracked hit for a session in this day (avoids spam).
-    const sessionSeenToday = existing.some(v => v.sessionId === visit.sessionId)
+    const sessionSeenToday = existing.some((v) => v.sessionId === visit.sessionId)
     if (!sessionSeenToday) {
       void sendVisitorAlert(visit)
     }
@@ -208,7 +228,8 @@ export async function GET(request: NextRequest) {
     return dayKey(date)
   })
   const dayResults = await Promise.all(dayKeys.map((key) => readDay(key)))
-  for (const visits of dayResults) allVisits.push(...visits)
+  // A day that could not be read is skipped rather than reported as no traffic.
+  for (const visits of dayResults) if (visits) allVisits.push(...visits)
 
   return NextResponse.json({ visits: allVisits, days })
 }
