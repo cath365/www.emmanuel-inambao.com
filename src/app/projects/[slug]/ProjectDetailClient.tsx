@@ -6,7 +6,7 @@ import { ArrowLeft, BookOpen, ExternalLink, Github, CheckCircle2, Network, Wrenc
 import { useProjects } from '@/lib/projects'
 import EngineeringProjectDeepDive from '@/components/projects/EngineeringProjectDeepDive'
 import { engineeringProjectDetails } from '@/lib/project-engineering-details'
-import { caseStudySlugByProjectId } from '@/lib/project-catalog'
+import { caseStudySlugByProjectId, splitProjectMedia } from '@/lib/project-catalog'
 import ArchitectureDiagram from '@/components/projects/ArchitectureDiagram'
 
 export default function ProjectDetailClient({ slug }: { slug: string }) {
@@ -26,6 +26,8 @@ export default function ProjectDetailClient({ slug }: { slug: string }) {
       </main>
     )
   }
+
+  const { cover, gallery } = splitProjectMedia(project)
 
   return (
     <main className="min-h-screen bg-dark-950 pb-20 pt-24">
@@ -75,11 +77,11 @@ export default function ProjectDetailClient({ slug }: { slug: string }) {
           {project.image ? (
             <Image
               src={project.image}
-              alt={project.media?.[0]?.alt || project.title}
+              alt={cover?.alt || project.title}
               fill
               priority
               unoptimized
-              className={project.media?.[0]?.fit === 'contain' ? 'object-contain' : 'object-cover'}
+              className={cover?.fit === 'contain' ? 'object-contain' : 'object-cover'}
               sizes="(max-width: 1200px) 100vw, 1200px"
             />
           ) : project.architecture && project.architecture.length > 0 ? (
@@ -95,10 +97,10 @@ export default function ProjectDetailClient({ slug }: { slug: string }) {
           )}
         </div>
 
-        {project.media?.[0]?.caption && (
+        {cover?.caption && (
           <div className="mt-3 flex flex-col gap-2 rounded-xl border border-dark-800 bg-dark-900/45 px-4 py-3 sm:flex-row sm:items-center sm:justify-between">
             <span className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-400">Project evidence</span>
-            <p className="max-w-4xl text-sm leading-relaxed text-dark-400">{project.media[0].caption}</p>
+            <p className="max-w-4xl text-sm leading-relaxed text-dark-400">{cover.caption}</p>
           </div>
         )}
 
@@ -152,24 +154,35 @@ export default function ProjectDetailClient({ slug }: { slug: string }) {
           </div>
         </section>
 
-        {project.media && project.media.length > 1 && (
+        {gallery.length > 0 && (
           <section className="mt-6 rounded-2xl border border-dark-800 bg-dark-900/55 p-6 sm:p-8">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary-400">Project evidence</p>
               <h2 className="mt-2 text-2xl font-bold text-white">Hardware, product and deployment proof</h2>
-              <p className="mt-2 text-sm text-dark-500">Real project photos and screens from development and deployment.</p>
+              <p className="mt-2 text-sm text-dark-500">Real project photos, videos and screens from development and deployment.</p>
             </div>
             <div className="mt-6 grid gap-4 md:grid-cols-2">
-              {project.media.slice(1).map((item, index) => (
+              {gallery.map((item, index) => (
                 <figure key={item.src + index} className="overflow-hidden rounded-xl border border-dark-800 bg-dark-950/70">
                   <div className="relative aspect-video bg-dark-950">
-                    <Image
-                      src={item.src}
-                      alt={item.alt}
-                      fill
-                      className={item.fit === 'contain' ? 'object-contain' : 'object-cover'}
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                    />
+                    {item.type === 'video' ? (
+                      <video
+                        src={item.src}
+                        controls
+                        playsInline
+                        preload="metadata"
+                        aria-label={item.alt}
+                        className="absolute inset-0 h-full w-full bg-black object-contain"
+                      />
+                    ) : (
+                      <Image
+                        src={item.src}
+                        alt={item.alt}
+                        fill
+                        className={item.fit === 'contain' ? 'object-contain' : 'object-cover'}
+                        sizes="(max-width: 768px) 100vw, 50vw"
+                      />
+                    )}
                   </div>
                   {item.caption && <figcaption className="p-4 text-sm leading-relaxed text-dark-400">{item.caption}</figcaption>}
                 </figure>

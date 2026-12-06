@@ -50,6 +50,7 @@ import { useProfile, Profile } from '@/lib/profile'
 import Link from 'next/link'
 import { normalizeWhatsAppNumber } from '@/lib/whatsapp'
 import { uploadAdminFile } from '@/lib/admin-upload'
+import ProjectMediaEditor from '@/components/admin/ProjectMediaEditor'
 import { autoDraftCaseStudy } from '@/lib/case-study-publishing'
 import Image from 'next/image'
 import ExperienceEditor from '@/components/admin/ExperienceEditor'
@@ -2173,10 +2174,19 @@ function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
               </div>
             </div>
 
+            {/* Photos and videos shown as project evidence */}
+            <ProjectMediaEditor
+              projectId={formData.id}
+              projectTitle={formData.title || 'Project'}
+              media={formData.media || []}
+              coverImage={formData.image}
+              onChange={(media, image) => setFormData(current => ({ ...current, media, image }))}
+            />
+
             {/* Row 4: Video */}
             <div>
               <label className="mb-2 block text-sm font-medium text-dark-400">
-                <Play className="mr-1 inline h-4 w-4" /> Video URL (YouTube, Vimeo, etc.)
+                <Play className="mr-1 inline h-4 w-4" /> External video link (YouTube, Vimeo, etc.; optional if you uploaded the video above)
               </label>
               <input
                 type="url"

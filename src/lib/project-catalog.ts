@@ -2,7 +2,7 @@ export interface ProjectMedia {
   src: string
   alt: string
   caption?: string
-  type?: 'photo' | 'screenshot' | 'diagram'
+  type?: 'photo' | 'screenshot' | 'diagram' | 'video'
   fit?: 'cover' | 'contain'
 }
 
@@ -31,6 +31,23 @@ export interface Project {
   docsUrl?: string
   videoUrl?: string
   media?: ProjectMedia[]
+}
+
+/**
+ * Splits a project's media into the cover (shown in the page header) and the
+ * evidence gallery. The cover is the photo matching project.image, otherwise
+ * the first item if it is not a video. Videos always go to the gallery.
+ */
+export function splitProjectMedia(project: Pick<Project, 'image' | 'media'>): {
+  cover?: ProjectMedia
+  gallery: ProjectMedia[]
+} {
+  const media = project.media ?? []
+  const stills = media.filter(item => item.type !== 'video')
+  const cover =
+    (project.image ? stills.find(item => item.src === project.image) : undefined) ??
+    (media[0] && media[0].type !== 'video' ? media[0] : undefined)
+  return { cover, gallery: media.filter(item => item !== cover) }
 }
 
 export const defaultProjects: Project[] = [

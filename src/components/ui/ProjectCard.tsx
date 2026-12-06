@@ -4,7 +4,7 @@ import { motion } from 'framer-motion'
 import Image from 'next/image'
 import Link from 'next/link'
 import { ExternalLink, Github, ChevronRight, Globe, Smartphone, FileText, Play } from 'lucide-react'
-import type { Project } from '@/lib/project-catalog'
+import { splitProjectMedia, type Project } from '@/lib/project-catalog'
 import ArchitectureDiagram from '@/components/projects/ArchitectureDiagram'
 
 interface ProjectCardProps {
@@ -36,7 +36,7 @@ export default function ProjectCard({ project, index }: ProjectCardProps) {
                 alt={project.title}
                 fill
                 unoptimized
-                className={`${project.media?.[0]?.fit === 'contain' ? 'object-contain p-6' : 'object-cover'} transition-transform duration-500 group-hover:scale-[1.01]`}
+                className={`${splitProjectMedia(project).cover?.fit === 'contain' ? 'object-contain p-6' : 'object-cover'} transition-transform duration-500 group-hover:scale-[1.01]`}
                 sizes="(max-width: 1024px) 100vw, 50vw"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-dark-950/70 via-transparent to-transparent" />

@@ -1288,3 +1288,30 @@ test('CSP report endpoint accepts both report formats and never fails', async ()
     console.warn = previousWarn
   }
 })
+
+test('project media: cover matches the cover image and videos go to the gallery', () => {
+  const { splitProjectMedia } = load('src/lib/project-catalog.ts')
+  const photo = { src: '/a.webp', alt: 'a', type: 'photo' }
+  const other = { src: '/b.webp', alt: 'b', type: 'photo' }
+  const video = { src: 'https://res.cloudinary.com/x/demo.mp4', alt: 'v', type: 'video' }
+
+  // Catalog shape: first item is the cover.
+  let split = splitProjectMedia({ image: '/a.webp', media: [photo, other] })
+  assert.equal(split.cover, photo)
+  assert.deepEqual(split.gallery, [other])
+
+  // Cover chosen by matching src even when it is not first.
+  split = splitProjectMedia({ image: '/b.webp', media: [video, photo, other] })
+  assert.equal(split.cover, other)
+  assert.deepEqual(split.gallery, [video, photo])
+
+  // A video is never the cover.
+  split = splitProjectMedia({ image: '', media: [video] })
+  assert.equal(split.cover, undefined)
+  assert.deepEqual(split.gallery, [video])
+
+  // No media at all.
+  split = splitProjectMedia({ image: '/a.webp' })
+  assert.equal(split.cover, undefined)
+  assert.deepEqual(split.gallery, [])
+})
