@@ -2,6 +2,7 @@ import 'server-only'
 
 import { list } from '@vercel/blob'
 import { publicBlobToken } from '@/lib/blob-json'
+import { databaseReady, readDocument } from '@/lib/document-store'
 import { caseStudies as staticCaseStudies, type CaseStudy } from '@/lib/case-studies'
 import { readDrafts } from '@/lib/case-study-store'
 
@@ -9,6 +10,11 @@ const DYNAMIC_CASE_STUDIES_PATH = 'data/portfolio/caseStudies.json'
 
 async function readDynamicCaseStudies(): Promise<CaseStudy[]> {
   try {
+    if (databaseReady()) {
+      const stored = (await readDocument<unknown>(DYNAMIC_CASE_STUDIES_PATH))?.data
+      return Array.isArray(stored) ? (stored as CaseStudy[]) : []
+    }
+
     const token = publicBlobToken()
     if (!token) return []
 

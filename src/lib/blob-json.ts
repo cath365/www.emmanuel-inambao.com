@@ -1,5 +1,9 @@
 import 'server-only'
+
+// Saved JSON lives in Postgres (src/lib/document-store.ts) when DATABASE_URL is set,
+// otherwise in Vercel Blob as before. Paths are the same in both.
 import { get, list, put, BlobPreconditionFailedError } from '@vercel/blob'
+import { databaseReady, readDocument, updateDocument } from '@/lib/document-store'
 
 // Store-connection tokens win over BLOB_READ_WRITE_TOKEN so a stale manually-pasted token
 // can't shadow them. Production's public store is currently connected with the "BLOD" prefix.
@@ -25,6 +29,7 @@ export function storageError(access: 'public' | 'private') {
 }
 
 export async function readPublicJson<T>(path: string): Promise<T | null> {
+  if (databaseReady()) return (await readDocument<T>(path))?.data ?? null
   const { blobs } = await list({ prefix: path, token: storageToken('public') })
   const blob = blobs.find(item => item.pathname === path)
   if (!blob) return null
@@ -43,12 +48,14 @@ async function privateSnapshot<T>(path: string, fallback: T) {
 }
 
 export async function readPrivateJson<T>(path: string, fallback: T): Promise<T> {
+  if (databaseReady()) return (await readDocument<T>(path))?.data ?? fallback
   return (await privateSnapshot(path, fallback)).data
 }
 
 // Failed reads must never become empty collections. Conditional writes also keep
 // simultaneous visitors from overwriting each other's inquiries/subscriptions.
 export async function updatePrivateJson<T>(path: string, fallback: T, update: (data: T) => T): Promise<T> {
+  if (databaseReady()) return updateDocument(path, fallback, update)
   for (let attempt = 0; attempt < 4; attempt++) {
     const previous = await privateSnapshot(path, fallback)
     const next = update(previous.data)

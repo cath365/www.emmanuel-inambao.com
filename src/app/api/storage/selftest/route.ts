@@ -3,6 +3,8 @@ import { put, list, head } from '@vercel/blob'
 import { isAuthenticated } from '@/lib/auth-helpers'
 import { storageToken } from '@/lib/blob-json'
 import { diagnoseStorage } from '@/lib/blob-diagnostics'
+import { databaseReady, deleteDocument, readDocument, writeDocument } from '@/lib/document-store'
+import { isDeepStrictEqual } from 'util'
 
 export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
@@ -24,6 +26,24 @@ export async function GET() {
   const steps: Array<{ step: string; ok: boolean; detail: string }> = []
   const path = `data/selftest/${Date.now()}.json`
   const payload = JSON.stringify({ at: new Date().toISOString(), probe: 'selftest' })
+
+  // Saves go to Postgres when it is configured, so test the path the admin actually uses.
+  if (databaseReady()) {
+    const probe = JSON.parse(payload)
+    try {
+      await writeDocument(path, probe)
+      steps.push({ step: 'database-write', ok: true, detail: 'Wrote a test document.' })
+      const stored = await readDocument(path)
+      const same = Boolean(stored && isDeepStrictEqual(stored.data, probe))
+      steps.push({ step: 'database-read', ok: same, detail: same ? 'Read back the same content.' : 'Read back different content.' })
+      await deleteDocument(path)
+      steps.push({ step: 'database-cleanup', ok: true, detail: 'Removed the test document.' })
+      return NextResponse.json({ ok: same, storage: 'database', steps }, { status: same ? 200 : 500 })
+    } catch (error) {
+      steps.push({ step: 'database', ok: false, detail: error instanceof Error ? error.message : String(error) })
+      return NextResponse.json({ ok: false, storage: 'database', steps }, { status: 503 })
+    }
+  }
 
   let token: string
   try {

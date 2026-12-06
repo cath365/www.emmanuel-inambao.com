@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { list } from '@vercel/blob'
 import { publicBlobToken } from '@/lib/blob-json'
+import { databaseReady, readDocument } from '@/lib/document-store'
 import { defaultProjects, mergeWithCurrentCatalog } from '@/lib/project-catalog'
 import { caseStudies as staticCaseStudies } from '@/lib/case-studies'
 import { createGroqCompletion } from '@/lib/groq'
@@ -27,6 +28,8 @@ function blobPath(key: string) {
 
 async function readPortfolioSection(key: string) {
   try {
+    if (databaseReady()) return (await readDocument(blobPath(key)))?.data ?? null
+
     const token = publicBlobToken()
     if (!token) return null
 

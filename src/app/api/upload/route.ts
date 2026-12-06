@@ -91,11 +91,12 @@ export async function POST(request: NextRequest) {
       )
     }
 
-    // Vercel Blob (the store the CMS already publishes to) is tried first, so
-    // uploads keep working when Cloudinary is not configured. Cloudinary stays
-    // as the fallback for deployments that already have it.
+    // Cloudinary is preferred when configured: it has no per-operation quota and
+    // handles every file type. Vercel Blob is used only when Cloudinary is not set
+    // up (the Blob free tier was exhausted and suspended by normal use).
     const cloudinaryReady = configureCloudinary()
     const blobReady = Boolean(publicBlobToken())
+    const useBlob = blobReady && !cloudinaryReady
 
     if (!cloudinaryReady && !blobReady) {
       console.error(
@@ -204,12 +205,12 @@ export async function POST(request: NextRequest) {
     const isGallery = type === 'gallery'
 
     // Research documents: PDF only, checked by content rather than name, stored
-    // in the public Blob store when available, otherwise Cloudinary.
+    // in Cloudinary, or in the public Blob store when Cloudinary is not configured.
     if (type === 'research') {
       if (!(await isPdfFile(file))) {
         return NextResponse.json({ error: 'Research documents must be PDF files.' }, { status: 400 })
       }
-      if (blobReady) {
+      if (useBlob) {
         try {
           const stored = await storePdfInBlob(file, type)
           if (stored) {
@@ -329,7 +330,7 @@ export async function POST(request: NextRequest) {
 
     // Preferred path: the public Blob store the CMS already publishes to.
     // Images only, because Cloudinary handles video/audio/document processing.
-    if (blobReady && imageTypes.includes(file.type)) {
+    if (useBlob && imageTypes.includes(file.type)) {
       try {
         const stored = await storeImageInBlob(file, type, projectId)
         if (stored) {

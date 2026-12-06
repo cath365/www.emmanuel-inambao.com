@@ -1344,3 +1344,142 @@ test('loading the Cloudinary client with a bad CLOUDINARY_URL removes it before 
     console.warn = previousWarn
   }
 })
+
+// In-memory stand-in for the Neon driver that understands the queries document-store issues.
+function fakeNeon() {
+  const rows = new Map()
+  const tick = () => new Promise(resolve => setImmediate(resolve))
+  const query = async (text, params = []) => {
+    await tick()
+    const q = text.replace(/\s+/g, ' ').trim()
+    if (/^CREATE /.test(q)) return []
+    if (/^SELECT data, version, updated_at/.test(q)) {
+      const row = rows.get(params[0])
+      return row ? [{ data: JSON.parse(row.data), version: row.version, updated_at: row.updated }] : []
+    }
+    if (/^INSERT .* DO UPDATE/.test(q)) {
+      const prev = rows.get(params[0])
+      const version = prev ? prev.version + 1 : 1
+      rows.set(params[0], { data: params[1], version, updated: new Date() })
+      return [{ version }]
+    }
+    if (/^INSERT .* DO NOTHING/.test(q)) {
+      if (rows.has(params[0])) return []
+      rows.set(params[0], { data: params[1], version: 1, updated: new Date() })
+      return [{ path: params[0] }]
+    }
+    if (/^UPDATE /.test(q)) {
+      const prev = rows.get(params[0])
+      if (!prev || prev.version !== params[2]) return []
+      rows.set(params[0], { data: params[1], version: prev.version + 1, updated: new Date() })
+      return [{ version: prev.version + 1 }]
+    }
+    if (/^DELETE /.test(q)) { rows.delete(params[0]); return [] }
+    if (/^SELECT path, updated_at/.test(q)) {
+      return [...rows.keys()].filter(p => p.startsWith(params[0])).sort().map(p => ({ path: p, updated_at: rows.get(p).updated }))
+    }
+    if (/^SELECT count/.test(q)) return [{ n: rows.size }]
+    throw new Error('fakeNeon: unexpected query ' + q)
+  }
+  return { rows, module: { neon: () => ({ query }) } }
+}
+
+const blobMustNotBeUsed = new Proxy({}, {
+  get(_, name) {
+    if (name === '__esModule') return false
+    return () => { throw new Error(`Vercel Blob was called (${String(name)}) although the database is configured`) }
+  },
+})
+
+test('document store: saves, reads, and keeps every concurrent update', async () => {
+  process.env.DATABASE_URL = 'postgres://fake'
+  const db = fakeNeon()
+  const store = load('src/lib/document-store.ts', { '@neondatabase/serverless': db.module })
+
+  assert.equal(await store.readDocument('data/a.json'), null)
+  await store.writeDocument('data/a.json', { x: 1 })
+  assert.deepEqual((await store.readDocument('data/a.json')).data, { x: 1 })
+
+  await Promise.all(Array.from({ length: 15 }, (_, i) => store.updateDocument('data/list.json', [], list => [...list, i])))
+  const list = (await store.readDocument('data/list.json')).data
+  assert.equal(list.length, 15)
+  assert.equal(new Set(list).size, 15)
+
+  assert.equal(await store.insertDocumentIfMissing('data/a.json', { x: 2 }), false)
+  assert.deepEqual((await store.readDocument('data/a.json')).data, { x: 1 })
+  assert.deepEqual((await store.listDocuments('data/')).map(d => d.path), ['data/a.json', 'data/list.json'])
+  assert.deepEqual(await store.checkDatabase(), { ok: true, documents: 2 })
+})
+
+test('with DATABASE_URL set, saved JSON never touches Vercel Blob', async () => {
+  process.env.DATABASE_URL = 'postgres://fake'
+  const db = fakeNeon()
+  const mocks = { '@neondatabase/serverless': db.module, '@vercel/blob': blobMustNotBeUsed }
+  const blob = load('src/lib/blob-json.ts', mocks)
+  const sections = load('src/lib/portfolio-sections.ts', mocks)
+
+  assert.deepEqual(await blob.readPrivateJson('data/leads.json', []), [])
+  await blob.updatePrivateJson('data/leads.json', [], leads => [...leads, { id: 'l1' }])
+  assert.deepEqual(await blob.readPrivateJson('data/leads.json', []), [{ id: 'l1' }])
+
+  await sections.writePortfolioSection('projects', [{ id: 'p', title: 'T', nested: { b: 1, a: 2 } }])
+  assert.deepEqual(await sections.readPortfolioSection('projects'), [{ id: 'p', title: 'T', nested: { b: 1, a: 2 } }])
+  assert.equal(await blob.readPublicJson('data/portfolio/missing.json'), null)
+})
+
+test('importing from old Blob storage never overwrites data already in the database', async () => {
+  process.env.DATABASE_URL = 'postgres://fake'
+  process.env.BLOB_READ_WRITE_TOKEN = 'public-token'
+  process.env.PRIVATE_BLOB_READ_WRITE_TOKEN = 'private-token'
+  const db = fakeNeon()
+  const fakeBlob = {
+    list: async ({ token }) => token === 'public-token'
+      ? { blobs: [
+          { pathname: 'data/portfolio/projects.json', url: 'https://blob.test/projects' },
+          { pathname: 'data/portfolio/profile.json', url: 'https://blob.test/profile' },
+          { pathname: 'data/selftest/1.json', url: 'https://blob.test/selftest' },
+          { pathname: 'images/photo.webp', url: 'https://blob.test/photo' },
+        ], hasMore: false }
+      : { blobs: [{ pathname: 'data/leads.json', url: 'https://blob.test/leads' }], hasMore: false },
+    get: async () => ({ statusCode: 200, stream: new Response(JSON.stringify([{ id: 'old-lead' }])).body }),
+  }
+  const previousFetch = global.fetch
+  global.fetch = async url => new Response(JSON.stringify({ from: String(url) }))
+  try {
+    const mocks = { '@neondatabase/serverless': db.module, '@vercel/blob': fakeBlob }
+    const store = load('src/lib/document-store.ts', mocks)
+    await store.writeDocument('data/portfolio/profile.json', { edited: 'after the switch' })
+
+    const [pub, priv] = await load('src/lib/storage-migration.ts', mocks).importFromBlob()
+    assert.deepEqual(pub.imported, ['data/portfolio/projects.json'])
+    assert.equal(pub.skipped, 1)
+    assert.equal(pub.found, 2) // selftest probes and non-JSON files are ignored
+    assert.deepEqual(priv.imported, ['data/leads.json'])
+
+    const reread = load('src/lib/document-store.ts', mocks)
+    assert.deepEqual((await reread.readDocument('data/portfolio/profile.json')).data, { edited: 'after the switch' })
+    assert.deepEqual((await reread.readDocument('data/leads.json')).data, [{ id: 'old-lead' }])
+  } finally {
+    global.fetch = previousFetch
+    delete process.env.BLOB_READ_WRITE_TOKEN
+    delete process.env.PRIVATE_BLOB_READ_WRITE_TOKEN
+    delete process.env.DATABASE_URL
+  }
+})
+
+test('a suspended Blob store is reported, not thrown, during import', async () => {
+  process.env.DATABASE_URL = 'postgres://fake'
+  process.env.BLOB_READ_WRITE_TOKEN = 'public-token'
+  try {
+    const mocks = {
+      '@neondatabase/serverless': fakeNeon().module,
+      '@vercel/blob': { list: async () => { throw new Error('Vercel Blob: This store has been suspended.') }, get: async () => null },
+    }
+    const [pub, priv] = await load('src/lib/storage-migration.ts', mocks).importFromBlob()
+    assert.match(pub.error, /suspended/)
+    assert.match(priv.error, /PRIVATE_BLOB_READ_WRITE_TOKEN/)
+  } finally {
+    delete process.env.BLOB_READ_WRITE_TOKEN
+    delete process.env.DATABASE_URL
+  }
+})

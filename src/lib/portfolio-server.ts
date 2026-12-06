@@ -2,6 +2,7 @@ import 'server-only'
 import { unstable_cache } from 'next/cache'
 import { list } from '@vercel/blob'
 import { publicBlobToken } from '@/lib/blob-json'
+import { databaseReady, readDocument } from '@/lib/document-store'
 
 // Saved admin content is rendered into the HTML so crawlers and link previews see it,
 // not just the built-in defaults. /api/portfolio-data revalidates this tag on every save.
@@ -12,6 +13,8 @@ const SERVER_RENDERED_KEYS = ['profile', 'projects', 'experiences', 'services', 
 export type InitialPortfolio = Partial<Record<(typeof SERVER_RENDERED_KEYS)[number], unknown>>
 
 async function readSection(key: string): Promise<unknown> {
+  if (databaseReady()) return (await readDocument(`data/portfolio/${key}.json`))?.data ?? null
+
   const token = publicBlobToken()
   if (!token) return undefined
   const path = `data/portfolio/${key}.json`

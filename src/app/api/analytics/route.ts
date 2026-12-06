@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { put, list } from '@vercel/blob'
 import { isAuthenticated } from '@/lib/auth-helpers'
+import { databaseReady, readDocument, updateDocument } from '@/lib/document-store'
 
 function getPrivateBlobToken() {
   const token = process.env.PRIVATE_BLOB_READ_WRITE_TOKEN?.trim()
@@ -32,6 +33,11 @@ function blobPath(day: string) {
 
 async function readDay(day: string): Promise<Visit[]> {
   try {
+    if (databaseReady()) {
+      const stored = (await readDocument<Visit[]>(blobPath(day)))?.data
+      return Array.isArray(stored) ? stored : []
+    }
+
     const { blobs } = await list({ prefix: blobPath(day), token: getPrivateBlobToken() })
     if (blobs.length === 0) return []
     const res = await fetch(blobs[0].url, {
@@ -171,7 +177,20 @@ export async function POST(request: NextRequest) {
     )
     if (recent) return NextResponse.json({ ok: true })
 
-    await writeDay(day, [visit, ...existing])
+    if (databaseReady()) {
+      // Conditional update: simultaneous visitors cannot overwrite each other.
+      await updateDocument<Visit[]>(blobPath(day), [], current => {
+        const list = Array.isArray(current) ? current : []
+        const duplicate = list.some(
+          v => v.sessionId === visit.sessionId &&
+            v.page === visit.page &&
+            Date.now() - new Date(v.timestamp).getTime() < 5 * 60 * 1000
+        )
+        return duplicate ? list : [visit, ...list]
+      })
+    } else {
+      await writeDay(day, [visit, ...existing])
+    }
 
     // Notify only on the first tracked hit for a session in this day (avoids spam).
     const sessionSeenToday = existing.some(v => v.sessionId === visit.sessionId)

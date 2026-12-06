@@ -1,9 +1,12 @@
 import 'server-only'
 import { put } from '@vercel/blob'
 import { readPublicJson, storageToken } from '@/lib/blob-json'
+import { databaseReady, readDocument, writeDocument } from '@/lib/document-store'
+import { isDeepStrictEqual } from 'util'
 
-// Public portfolio sections live at data/portfolio/<key>.json in the PUBLIC Blob
-// store: anyone can read them. Never write unpublished content here.
+// Public portfolio sections live at data/portfolio/<key>.json (Postgres when
+// DATABASE_URL is set, else the PUBLIC Blob store, where anyone can read them).
+// Never write unpublished content here.
 
 export function portfolioBlobPath(key: string) {
   return `data/portfolio/${key}.json`
@@ -16,6 +19,18 @@ export async function readPortfolioSection(key: string) {
 export class WriteVerificationError extends Error {}
 
 export async function writePortfolioSection(key: string, data: unknown) {
+  if (databaseReady()) {
+    // Postgres reads are immediately consistent; the read-back still guards the admin's "saved" message.
+    // JSON round-trips through jsonb, so compare content rather than text.
+    const expected = JSON.parse(JSON.stringify(data ?? null))
+    await writeDocument(portfolioBlobPath(key), expected)
+    const stored = await readDocument(portfolioBlobPath(key))
+    if (!stored || !isDeepStrictEqual(stored.data, expected)) {
+      throw new WriteVerificationError('The section was saved but reading it back returned different content.')
+    }
+    return
+  }
+
   const token = storageToken('public')
 
   const payload = JSON.stringify(data)

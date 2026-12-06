@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { list } from '@vercel/blob'
 import { publicBlobToken } from '@/lib/blob-json'
+import { databaseReady, readDocument } from '@/lib/document-store'
 import { createGroqCompletion } from '@/lib/groq'
 import { marketRangeSummary, resolveMarketPricing } from '@/lib/market-pricing'
 import {
@@ -24,6 +25,10 @@ function sanitizeQuestion(value: unknown) {
 
 async function readMarketPricing() {
   try {
+    if (databaseReady()) {
+      return resolveMarketPricing((await readDocument('data/portfolio/marketPricing.json'))?.data ?? null)
+    }
+
     const token = publicBlobToken()
     if (!token) return resolveMarketPricing(null)
 
