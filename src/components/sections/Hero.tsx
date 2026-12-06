@@ -44,16 +44,28 @@ export default function Hero() {
           {/* LinkedIn-style cover, only when one has been uploaded: an empty banner pushed the
               introduction and buttons below the first screen. */}
           {hasCover && (
-          <div className="relative aspect-[7/2] w-full overflow-hidden bg-[#DCE4E9] dark:bg-dark-800">
+          <div className="relative aspect-[7/2] w-full overflow-hidden bg-[#DCE4E9] dark:bg-dark-800 md:aspect-auto md:h-[220px]">
+            {/* Shorter on desktop so the introduction and buttons stay on the first screen. The banner
+                is shown whole (contain) because covers carry text at their edges; a blurred copy fills the sides. */}
             {profile.coverImage ? (
-              <Image
-                src={profile.coverImage}
-                alt="Emmanuel Inambao portfolio cover"
-                fill
-                className="object-cover object-center"
-                sizes="(max-width: 1200px) 100vw, 1180px"
-                priority
-              />
+              <>
+                <Image
+                  src={profile.coverImage}
+                  alt=""
+                  aria-hidden="true"
+                  fill
+                  className="scale-110 object-cover object-center opacity-60 blur-2xl"
+                  sizes="(max-width: 1200px) 100vw, 1180px"
+                />
+                <Image
+                  src={profile.coverImage}
+                  alt="Emmanuel Inambao portfolio cover"
+                  fill
+                  className="object-contain object-center"
+                  sizes="(max-width: 1200px) 100vw, 1180px"
+                  priority
+                />
+              </>
             ) : (
               <div className="absolute inset-0 bg-gradient-to-br from-[#DCE4E9] via-[#E9E6DF] to-[#F7F5EF] dark:from-slate-800 dark:via-dark-900 dark:to-dark-950">
                 <div
