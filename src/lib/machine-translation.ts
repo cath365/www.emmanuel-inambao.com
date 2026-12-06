@@ -82,7 +82,28 @@ function patchDomForTranslation() {
 
 let loading = false
 
-/** Loads Google's translator; it applies the language stored in the cookie. */
+/**
+ * Google's widget does not reliably apply the cookie by itself, so once its
+ * (hidden) language select exists, choose the language there and fire the
+ * change event, which is what starts the translation.
+ */
+function applyLanguage(language: TranslationLanguage) {
+  const target = GOOGLE_CODES[language]
+  let attempts = 0
+  const timer = window.setInterval(() => {
+    attempts += 1
+    const select = document.querySelector<HTMLSelectElement>('select.goog-te-combo')
+    if (select && Array.from(select.options).some(option => option.value === target)) {
+      window.clearInterval(timer)
+      if (select.value !== target) select.value = target
+      select.dispatchEvent(new Event('change'))
+    } else if (attempts > 100) {
+      window.clearInterval(timer) // give up after ~20 s; the page stays readable in English
+    }
+  }, 200)
+}
+
+/** Loads Google's translator and translates the page into the chosen language. */
 export function loadTranslator(containerId: string) {
   if (loading || typeof window === 'undefined') return
   loading = true
@@ -97,6 +118,8 @@ export function loadTranslator(containerId: string) {
       },
       containerId
     )
+    const language = activeTranslation()
+    if (language !== 'en') applyLanguage(language)
   }
   const script = document.createElement('script')
   script.src = 'https://translate.google.com/translate_a/element.js?cb=googleTranslateElementInit'

@@ -31,7 +31,7 @@ const REPORT_ONLY_CSP = [
   "media-src 'self' blob: https:",
   "font-src 'self' data:",
   "connect-src 'self' https://api.web3forms.com https://api.cloudinary.com https://*.public.blob.vercel-storage.com https://translate.googleapis.com https://translate-pa.googleapis.com",
-  "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://translate.google.com",
+  "frame-src 'self' https://www.youtube-nocookie.com https://www.youtube.com https://translate.google.com",
   "frame-ancestors 'self'",
   "object-src 'none'",
   "base-uri 'self'",
