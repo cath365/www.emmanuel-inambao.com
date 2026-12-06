@@ -3,7 +3,7 @@
 import { submitPortfolioForm } from '@/lib/submit-form'
 
 import { motion, useInView } from 'framer-motion'
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import {
   Mail,
   Phone,
@@ -20,6 +20,7 @@ import {
 import { useLanguage } from '@/lib/i18n'
 import { useProfile } from '@/lib/profile'
 import TikTokIcon from '@/components/ui/TikTokIcon'
+import { COLLABORATION_TYPES } from '@/lib/contact-guard'
 
 // "https://www.tiktok.com/@denuel29" -> "@denuel29"
 function handleFromUrl(url?: string) {
@@ -89,11 +90,21 @@ export default function Contact() {
     email: '',
     phone: '',
     subject: '',
+    organisation: '',
     message: '',
   })
+  // When the form became usable; the API refuses submissions made faster than
+  // a person could fill it in, which stops most scripted spam.
+  const startedAt = useRef(0)
+  useEffect(() => {
+    startedAt.current = Date.now()
+  }, [])
   const [formStatus, setFormStatus] = useState<'idle' | 'loading' | 'success' | 'error'>('idle')
   const [errorMessage, setErrorMessage] = useState<string>('')
   const [successMessage, setSuccessMessage] = useState<string>('')
+  // 'delivered' only when an email provider confirmed delivery; 'saved' when the
+  // message is stored but no email went out, so the visitor is not misled.
+  const [delivery, setDelivery] = useState<'delivered' | 'saved'>('delivered')
 
   // Handle input changes
   const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
@@ -118,18 +129,31 @@ export default function Contact() {
       const response = await submitPortfolioForm('/api/contact', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...formData, _honeypot: honeypotEl?.value || '' }),
+        body: JSON.stringify({
+          ...formData,
+          _honeypot: honeypotEl?.value || '',
+          _startedAt: startedAt.current,
+        }),
       })
 
       const result = await response.json().catch(() => ({}))
 
       if (response.ok && result.success) {
-        setSuccessMessage(result.message || 'Message received successfully.')
+        if (result.duplicate) {
+          setDelivery('delivered')
+          setSuccessMessage(result.message)
+        } else if (result.emailSent) {
+          setDelivery('delivered')
+          setSuccessMessage('Thank you. Your message was delivered to my inbox, and I will reply using the contact details you gave.')
+        } else {
+          setDelivery('saved')
+          setSuccessMessage('Your message is saved and I will see it, but the email alert did not go through, so my reply may be slower. For anything urgent, message me on WhatsApp.')
+        }
         setFormStatus('success')
-        setTimeout(() => {
-          setFormData({ name: '', email: '', phone: '', subject: '', message: '' })
-          setFormStatus('idle')
-        }, 3000)
+        // Clear the form straight away but leave the status visible long
+        // enough to read, since it says whether email delivery worked.
+        setFormData({ name: '', email: '', phone: '', subject: '', organisation: '', message: '' })
+        setTimeout(() => setFormStatus('idle'), 10000)
       } else {
         setFormStatus('error')
         setErrorMessage(result.error || 'Something went wrong. Please try again or email directly.')
@@ -354,7 +378,7 @@ export default function Contact() {
                       htmlFor="subject" 
                       className="block text-sm font-medium text-[#465465] dark:text-dark-300 mb-2"
                     >
-                      Subject *
+                      What would you like to discuss? *
                     </label>
                     <select
                       id="subject"
@@ -364,16 +388,34 @@ export default function Contact() {
                       required
                       className="w-full px-4 py-3 bg-white/80 dark:bg-dark-900 border border-[#D4CEC4] dark:border-dark-700 rounded-sm text-[#10243E] dark:text-white focus:outline-none focus:border-[#526E8A] dark:focus:border-primary-500 focus:ring-1 focus:ring-[#526E8A] dark:focus:ring-primary-500 transition-colors"
                     >
-                      <option value="">Select a topic</option>
-                      <option value="employment">Employment / Engineering Role</option>
-                      <option value="engineering-contract">Engineering Contract</option>
-                      <option value="software-development">Software Development</option>
-                      <option value="iot-project">IoT / Robotics Project</option>
-                      <option value="research-collaboration">Research / R&amp;D Collaboration</option>
-                      <option value="stem-program">STEM Programme</option>
-                      <option value="partnership">Professional Partnership</option>
-                      <option value="other">Other</option>
+                      <option value="">Select a collaboration type</option>
+                      {Object.entries(COLLABORATION_TYPES).map(([value, label]) => (
+                        <option key={value} value={value}>
+                          {label}
+                        </option>
+                      ))}
                     </select>
+                  </div>
+
+                  {/* Organisation (optional) */}
+                  <div>
+                    <label
+                      htmlFor="organisation"
+                      className="block text-sm font-medium text-[#465465] dark:text-dark-300 mb-2"
+                    >
+                      Organisation <span className="font-normal text-[#7C8792] dark:text-dark-500">(optional)</span>
+                    </label>
+                    <input
+                      type="text"
+                      id="organisation"
+                      name="organisation"
+                      value={formData.organisation}
+                      onChange={handleChange}
+                      maxLength={200}
+                      autoComplete="organization"
+                      className="w-full px-4 py-3 bg-white/80 dark:bg-dark-900 border border-[#D4CEC4] dark:border-dark-700 rounded-sm text-[#10243E] dark:text-white placeholder-[#9A9FA4] dark:placeholder-dark-500 focus:outline-none focus:border-[#526E8A] dark:focus:border-primary-500 focus:ring-1 focus:ring-[#526E8A] dark:focus:ring-primary-500 transition-colors"
+                      placeholder="Company, university, school or project"
+                    />
                   </div>
 
                   {/* Message field */}
@@ -410,7 +452,7 @@ export default function Contact() {
                     ) : formStatus === 'success' ? (
                       <>
                         <CheckCircle className="w-5 h-5" aria-hidden="true" />
-                        Message Sent!
+                        {delivery === 'delivered' ? 'Message Sent' : 'Message Saved'}
                       </>
                     ) : (
                       <>
@@ -425,10 +467,18 @@ export default function Contact() {
                     <motion.div
                       initial={{ opacity: 0, y: 10 }}
                       animate={{ opacity: 1, y: 0 }}
-                      className="flex items-center gap-2 p-3 bg-green-900/20 border border-green-700/30 rounded-lg"
+                      role="status"
+                      className={`flex items-start gap-2 p-3 rounded-lg border ${
+                        delivery === 'delivered'
+                          ? 'bg-green-900/20 border-green-700/30'
+                          : 'bg-amber-900/20 border-amber-700/30'
+                      }`}
                     >
-                      <CheckCircle className="w-5 h-5 text-green-400" aria-hidden="true" />
-                      <p className="text-green-400 text-sm">
+                      <CheckCircle
+                        className={`w-5 h-5 flex-shrink-0 mt-0.5 ${delivery === 'delivered' ? 'text-green-500' : 'text-amber-500'}`}
+                        aria-hidden="true"
+                      />
+                      <p className={`text-sm ${delivery === 'delivered' ? 'text-green-700 dark:text-green-400' : 'text-amber-800 dark:text-amber-300'}`}>
                         {successMessage || "Thank you! Your message has been received."}
                       </p>
                     </motion.div>

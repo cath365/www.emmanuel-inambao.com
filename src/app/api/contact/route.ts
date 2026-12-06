@@ -4,6 +4,7 @@ import { rateLimit, getClientIP } from '@/lib/rate-limit'
 import { updatePrivateJson } from '@/lib/blob-json'
 import { submissionResponse } from '@/lib/notifications'
 import { normalizeWhatsAppNumber } from '@/lib/whatsapp'
+import { checkSubmission, collaborationLabel, senderVerdict, type SenderVerdict } from '@/lib/contact-guard'
 
 export const runtime = 'nodejs'
 
@@ -20,8 +21,20 @@ interface StoredLead {
   status: 'new' | 'contacted' | 'closed'
 }
 
+class SenderRefused extends Error {
+  constructor(public verdict: Exclude<SenderVerdict, 'ok'>) {
+    super(verdict)
+  }
+}
+
+// The sender check runs inside the storage update, against the stored leads,
+// so it holds across serverless instances (unlike the in-memory limiter).
 async function saveLead(lead: StoredLead) {
-  await updatePrivateJson<StoredLead[]>(LEADS_BLOB_PATH, [], existing => [lead, ...existing])
+  await updatePrivateJson<StoredLead[]>(LEADS_BLOB_PATH, [], existing => {
+    const verdict = senderVerdict(existing, lead)
+    if (verdict !== 'ok') throw new SenderRefused(verdict)
+    return [lead, ...existing]
+  })
 }
 
 export async function POST(request: NextRequest) {
@@ -43,7 +56,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'Invalid request.' }, { status: 400 })
     }
 
-    const { name, email, phone, subject, message, _honeypot } = body
+    const { name, email, phone, subject, organisation, message, _honeypot, _startedAt } = body
 
     if (_honeypot) {
       return NextResponse.json({ success: true, message: 'Message received.' })
@@ -54,9 +67,19 @@ export async function POST(request: NextRequest) {
       typeof message !== 'string' || !message.trim() || message.length > 20000 ||
       (email != null && typeof email !== 'string') ||
       (phone != null && typeof phone !== 'string') ||
-      (subject != null && typeof subject !== 'string')
+      (organisation != null && (typeof organisation !== 'string' || organisation.length > 200))
     ) {
       return NextResponse.json({ error: 'Name and message are required.' }, { status: 400 })
+    }
+
+    const collaboration = collaborationLabel(subject)
+    if (!collaboration) {
+      return NextResponse.json({ error: 'Please choose what you would like to discuss.' }, { status: 400 })
+    }
+
+    const refusal = checkSubmission({ startedAt: _startedAt, text: String(message) })
+    if (refusal) {
+      return NextResponse.json({ error: refusal }, { status: 400 })
     }
 
     const cleanEmail = String(email || '').trim().toLowerCase()
@@ -80,8 +103,11 @@ export async function POST(request: NextRequest) {
       name: String(name).trim(),
       email: cleanEmail,
       phone: normalizedNumber ? '+' + normalizedNumber : '',
-      service: subject ? `Contact Form: ${String(subject)}` : 'Contact Form',
-      details: String(message).trim(),
+      service: `Contact Form: ${collaboration}`,
+      details: [
+        String(organisation || '').trim() && `Organisation: ${String(organisation).trim()}`,
+        String(message).trim(),
+      ].filter(Boolean).join('\n\n'),
       submittedAt,
       status: 'new',
     }
@@ -91,6 +117,19 @@ export async function POST(request: NextRequest) {
       await saveLead(lead)
       saved = true
     } catch (storageError) {
+      if (storageError instanceof SenderRefused) {
+        // A repeat of a message already stored is acknowledged without a
+        // second notification; it is not an error from the visitor's side.
+        return storageError.verdict === 'duplicate'
+          ? NextResponse.json({
+              success: true, saved: true, duplicate: true, emailSent: false,
+              message: 'This message was already received. There is no need to send it again.',
+            })
+          : NextResponse.json(
+              { error: 'You have sent several messages in the last hour. Please wait before sending another, or reach out on WhatsApp.' },
+              { status: 429 }
+            )
+      }
       console.error('Contact message storage failed:', storageError)
     }
 

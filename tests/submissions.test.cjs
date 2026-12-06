@@ -347,9 +347,84 @@ test('missing storage and email cannot report a successful inquiry', async () =>
       },
     },
   })
-  const response = await api.POST(request('contact', notice))
+  const response = await api.POST(request('contact', contactForm()))
   assert.equal(response.status, 503)
   assert.equal((await response.json()).success, false)
+})
+
+// A contact-form body as the browser sends it, opened 10 seconds ago.
+const contactForm = (overrides = {}) => ({
+  ...notice,
+  subject: 'iot-project',
+  _startedAt: Date.now() - 10_000,
+  ...overrides,
+})
+const contactApi = (stored = []) => {
+  const writes = []
+  const api = load('src/app/api/contact/route.ts', {
+    '@/lib/rate-limit': allowed,
+    '@/lib/blob-json': {
+      updatePrivateJson: async (_path, _fallback, update) => {
+        const next = update(stored)
+        writes.push(next)
+        return next
+      },
+    },
+  })
+  return { api, writes }
+}
+
+test('contact form rejects submissions made faster than a person could type', async () => {
+  const { api, writes } = contactApi()
+  for (const _startedAt of [undefined, 'abc', Date.now() - 500, Date.now() + 5 * 60_000]) {
+    const response = await api.POST(request('contact', contactForm({ _startedAt })))
+    assert.equal(response.status, 400)
+  }
+  assert.equal(writes.length, 0)
+})
+
+test('contact form refuses unknown collaboration types and link-heavy messages', async () => {
+  const { api, writes } = contactApi()
+  assert.equal((await api.POST(request('contact', contactForm({ subject: 'Test inquiry' })))).status, 400)
+  const spam = 'see http://a.example http://b.example http://c.example www.d.example'
+  assert.equal((await api.POST(request('contact', contactForm({ message: spam })))).status, 400)
+  assert.equal(writes.length, 0)
+})
+
+test('contact form stores the readable collaboration type and organisation', async () => {
+  const { api, writes } = contactApi()
+  const response = await api.POST(request('contact', contactForm({ organisation: 'Example Univ' })))
+  const body = await response.json()
+  assert.equal(body.saved, true)
+  assert.equal(body.emailSent, false, 'no provider configured, so delivery must not be claimed')
+  const [lead] = writes[0]
+  assert.equal(lead.service, 'Contact Form: IoT / Robotics System')
+  assert.match(lead.details, /^Organisation: Example Univ\n\nTest only$/)
+})
+
+test('a repeated contact message is acknowledged without being stored or emailed again', async () => {
+  const stored = [{ service: 'Contact Form: IoT / Robotics System', email: 'client@example.com',
+    details: 'Test only', submittedAt: new Date(Date.now() - 60_000).toISOString() }]
+  const { api, writes } = contactApi(stored)
+  const response = await api.POST(request('contact', contactForm()))
+  const body = await response.json()
+  assert.equal(response.status, 200)
+  assert.equal(body.duplicate, true)
+  assert.equal(body.emailSent, false)
+  assert.equal(writes.length, 0)
+})
+
+test('a sender over the hourly limit is refused using stored leads, not instance memory', async () => {
+  const recent = (i) => ({ service: 'Contact Form: Other', email: 'client@example.com',
+    details: `earlier ${i}`, submittedAt: new Date(Date.now() - i * 60_000).toISOString() })
+  const { api, writes } = contactApi([recent(1), recent(2), recent(3)])
+  assert.equal((await api.POST(request('contact', contactForm()))).status, 429)
+  assert.equal(writes.length, 0)
+  // Older messages and other forms do not count towards the limit.
+  const old = { ...recent(1), submittedAt: new Date(Date.now() - 2 * 3600_000).toISOString() }
+  const other = { ...recent(2), service: 'Service Inquiry' }
+  const second = contactApi([old, other, recent(3)])
+  assert.equal((await second.api.POST(request('contact', contactForm()))).status, 200)
 })
 
 test('invalid JSON from an API cannot appear successful to response.ok callers', async () => {

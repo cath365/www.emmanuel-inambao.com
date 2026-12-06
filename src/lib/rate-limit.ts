@@ -1,4 +1,6 @@
-// Simple in-memory rate limiter for API routes.
+// In-memory rate limiter for API routes. On serverless hosting each instance
+// keeps its own counts, so this only slows bursts that hit one warm instance;
+// the contact form adds storage-backed checks in contact-guard.ts.
 // For production at scale, consider Redis-backed rate limiting (e.g. @upstash/ratelimit).
 
 const store: Record<string, { count: number; resetAt: number }> = {}
