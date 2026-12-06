@@ -25,7 +25,7 @@ import type { InitialPortfolio } from '@/lib/portfolio-server'
 const AIChatbot = dynamic(() => import('@/components/ui/AIChatbot'), { ssr: false })
 const CookieConsent = dynamic(() => import('@/components/ui/CookieConsent'), { ssr: false })
 const BookingScheduler = dynamic(() => import('@/components/ui/BookingScheduler'), { ssr: false })
-const WhatsAppQuickAction = dynamic(() => import('@/components/ui/WhatsAppQuickAction'), { ssr: false })
+const ContactLauncher = dynamic(() => import('@/components/ui/ContactLauncher'), { ssr: false })
 const CommandPalette = dynamic(() => import('@/components/ui/CommandPalette'), { ssr: false })
 const EasterEggs = dynamic(() => import('@/components/ui/EasterEggs'), { ssr: false })
 
@@ -62,9 +62,10 @@ export default function Providers({
 
                             {!isAdminPage && <Footer />}
                             {!isAdminPage && <AIChatbot />}
-                            {!isAdminPage && <BookingScheduler />}
-                            {!isAdminPage && <WhatsAppQuickAction />}
-                            <CookieConsent />
+                            {/* Booking opens from the Contact launcher; its own floating button is hidden. */}
+                            {!isAdminPage && <BookingScheduler showButton={false} />}
+                            {!isAdminPage && <ContactLauncher />}
+                            {!isAdminPage && <CookieConsent />}
                             {!isAdminPage && <CommandPalette />}
                             {!isAdminPage && <EasterEggs />}
                             <ServiceWorkerRegistrar />

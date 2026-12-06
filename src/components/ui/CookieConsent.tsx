@@ -73,53 +73,38 @@ export default function CookieConsent() {
           animate={{ y: 0, opacity: 1 }}
           exit={{ y: 100, opacity: 0 }}
           transition={{ type: 'spring', damping: 25, stiffness: 300 }}
-          className={`fixed bottom-0 inset-x-0 z-50 p-4 ${isRTL ? 'rtl' : 'ltr'}`}
+          className={`fixed bottom-0 inset-x-0 z-50 p-2 sm:p-3 ${isRTL ? 'rtl' : 'ltr'}`}
         >
-          <div className="max-w-6xl mx-auto bg-gray-900 dark:bg-gray-800 rounded-2xl shadow-2xl border border-gray-700 overflow-hidden">
+          <div className="max-w-4xl mx-auto bg-gray-900 dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-700 overflow-hidden">
             {!showSettings ? (
-              // Main Banner
-              <div className="p-6">
-                <div className="flex flex-col md:flex-row items-start md:items-center gap-4">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <div className="w-10 h-10 bg-blue-600 rounded-xl flex items-center justify-center">
-                        <svg className="w-5 h-5 text-white" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />
-                        </svg>
-                      </div>
-                      <h3 className="text-lg font-semibold text-white">{t('cookie.title')}</h3>
-                    </div>
-                    <p className="text-gray-300 text-sm leading-relaxed">
-                      {t('cookie.message')}{' '}
-                      <a
-                        href="/privacy"
-                        className="underline underline-offset-2 hover:text-white"
-                      >
-                        {t('cookie.privacy')}
-                      </a>
-                    </p>
-                  </div>
-                  
-                  <div className="flex flex-wrap gap-3 w-full md:w-auto">
-                    <button
-                      onClick={() => setShowSettings(true)}
-                      className="flex-1 md:flex-none px-4 py-2.5 text-sm font-medium text-gray-300 hover:text-white border border-gray-600 hover:border-gray-500 rounded-lg transition-colors"
-                    >
-                      {t('cookie.settings')}
-                    </button>
-                    <button
-                      onClick={handleDecline}
-                      className="flex-1 md:flex-none px-4 py-2.5 text-sm font-medium text-gray-300 hover:text-white bg-gray-700 hover:bg-gray-600 rounded-lg transition-colors"
-                    >
-                      {t('cookie.decline')}
-                    </button>
-                    <button
-                      onClick={handleAcceptAll}
-                      className="flex-1 md:flex-none px-6 py-2.5 text-sm font-medium text-white bg-blue-600 hover:bg-blue-500 rounded-lg transition-colors"
-                    >
-                      {t('cookie.accept')}
-                    </button>
-                  </div>
+              // Main banner: one slim row so it does not cover the page.
+              <div className="flex flex-col gap-3 p-3 sm:flex-row sm:items-center sm:gap-4 sm:px-4">
+                <p className="flex-1 text-xs leading-5 text-gray-300 sm:text-sm">
+                  <span className="font-semibold text-white">{t('cookie.title')}.</span>{' '}
+                  {t('cookie.message')}{' '}
+                  <a href="/privacy" className="underline underline-offset-2 hover:text-white">
+                    {t('cookie.privacy')}
+                  </a>
+                </p>
+                <div className="flex shrink-0 gap-2">
+                  <button
+                    onClick={() => setShowSettings(true)}
+                    className="flex-1 rounded-md px-3 py-1.5 text-xs font-medium text-gray-300 underline-offset-2 hover:text-white hover:underline sm:flex-none sm:text-sm"
+                  >
+                    {t('cookie.settings')}
+                  </button>
+                  <button
+                    onClick={handleDecline}
+                    className="flex-1 rounded-md bg-gray-700 px-3 py-1.5 text-xs font-medium text-gray-200 hover:bg-gray-600 hover:text-white sm:flex-none sm:text-sm"
+                  >
+                    {t('cookie.decline')}
+                  </button>
+                  <button
+                    onClick={handleAcceptAll}
+                    className="flex-1 rounded-md bg-blue-600 px-4 py-1.5 text-xs font-medium text-white hover:bg-blue-500 sm:flex-none sm:text-sm"
+                  >
+                    {t('cookie.accept')}
+                  </button>
                 </div>
               </div>
             ) : (

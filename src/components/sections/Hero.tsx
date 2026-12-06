@@ -24,6 +24,15 @@ export default function Hero() {
     },
   }
 
+  const hasCover = Boolean(profile.coverImage)
+  const initials = profile.name
+    .split(/\s+/)
+    .filter(Boolean)
+    .map(word => word[0])
+    .slice(0, 2)
+    .join('')
+    .toUpperCase()
+
   return (
     <section
       id="hero"
@@ -32,7 +41,9 @@ export default function Hero() {
     >
       <div className="section-container">
         <div className="mx-auto max-w-[1180px] overflow-hidden rounded-xl border border-[#D9D2C4] bg-[#FCFBF7] shadow-[0_18px_45px_rgba(16,36,62,0.08)] dark:border-dark-700/80 dark:bg-dark-900 dark:shadow-xl dark:shadow-black/10">
-          {/* LinkedIn-style cover. The foreground image uses contain so text/logos are never cropped. */}
+          {/* LinkedIn-style cover, only when one has been uploaded: an empty banner pushed the
+              introduction and buttons below the first screen. */}
+          {hasCover && (
           <div className="relative aspect-[7/2] w-full overflow-hidden bg-[#DCE4E9] dark:bg-dark-800">
             {profile.coverImage ? (
               <Image
@@ -54,16 +65,17 @@ export default function Hero() {
               </div>
             )}
           </div>
+          )}
 
-          <div className="relative px-5 pb-6 pt-16 sm:px-7 sm:pb-7 sm:pt-20 md:px-9">
-            {/* Profile photo overlaps the cover, like a LinkedIn profile. */}
+          <div className={`relative px-5 pb-6 sm:px-7 sm:pb-7 md:px-9 ${hasCover ? 'pt-16 sm:pt-20' : 'pt-6 sm:pt-8'}`}>
+            {/* With a cover the photo overlaps it, like a LinkedIn profile; without one it sits inline. */}
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.45 }}
-              className="absolute left-5 -top-12 sm:left-7 sm:-top-14 md:left-9 md:-top-16"
+              className={hasCover ? 'absolute left-5 -top-12 sm:left-7 sm:-top-14 md:left-9 md:-top-16' : 'mb-4'}
             >
-              <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-[#FCFBF7] bg-[#E9E6DF] shadow-lg dark:border-dark-900 dark:bg-dark-800 sm:h-28 sm:w-28 md:h-32 md:w-32">
+              <div className={`overflow-hidden rounded-full border-4 border-[#FCFBF7] bg-[#E9E6DF] shadow-lg dark:border-dark-900 dark:bg-dark-800 ${hasCover ? 'h-24 w-24 sm:h-28 sm:w-28 md:h-32 md:w-32' : 'h-16 w-16 sm:h-20 sm:w-20'}`}>
                 {profile.image ? (
                   <Image
                     src={profile.image}
@@ -75,8 +87,11 @@ export default function Hero() {
                     priority
                   />
                 ) : (
-                  <div className="flex h-full w-full items-center justify-center text-4xl font-bold text-dark-500">
-                    {profile.name.charAt(0)}
+                  <div
+                    className="flex h-full w-full items-center justify-center bg-[#10243E] font-display text-xl font-semibold tracking-wide text-white dark:bg-primary-600 sm:text-2xl"
+                    aria-hidden="true"
+                  >
+                    {initials}
                   </div>
                 )}
               </div>
@@ -104,7 +119,7 @@ export default function Hero() {
 
             {/* Value proposition. */}
             <motion.div initial="hidden" animate="visible" variants={itemVariants} className="mt-7">
-              <h1 className="max-w-4xl font-display text-[2rem] font-medium leading-[1.12] tracking-tight text-[#10243E] dark:text-white sm:text-4xl md:text-[3.25rem]">
+              <h1 className="max-w-4xl font-display text-[2rem] font-medium leading-[1.2] tracking-tight [text-wrap:balance] text-[#10243E] dark:text-white sm:text-4xl sm:leading-[1.2] md:text-[3.25rem] md:leading-[1.15]">
                 {profile.headline}
               </h1>
               <p className="mt-4 max-w-3xl text-base leading-7 text-[#566273] dark:text-dark-300 sm:text-lg sm:leading-8">

@@ -37,7 +37,17 @@ const TIMEZONES = [
 
 const DURATIONS = [15, 30, 45, 60]
 
-export default function BookingScheduler({ floatingVisible = true }: { floatingVisible?: boolean }) {
+/** Other components open the booking form with: window.dispatchEvent(new Event(OPEN_BOOKING_EVENT)) */
+export const OPEN_BOOKING_EVENT = 'portfolio:open-booking'
+
+export default function BookingScheduler({
+  floatingVisible = true,
+  showButton = true,
+}: {
+  floatingVisible?: boolean
+  /** false when another control (the Contact launcher) opens the form instead. */
+  showButton?: boolean
+}) {
   const { t, language, isRTL } = useLanguage()
   const [isOpen, setIsOpen] = useState(false)
   const [step, setStep] = useState(1)
@@ -185,11 +195,18 @@ export default function BookingScheduler({ floatingVisible = true }: { floatingV
     if (!floatingVisible) setIsOpen(false)
   }, [floatingVisible])
 
+  useEffect(() => {
+    const open = () => setIsOpen(true)
+    window.addEventListener(OPEN_BOOKING_EVENT, open)
+    return () => window.removeEventListener(OPEN_BOOKING_EVENT, open)
+  }, [])
+
   if (!floatingVisible) return null
 
   return (
     <>
       {/* Floating Booking Button */}
+      {showButton && (
       <motion.button
         onClick={() => setIsOpen(true)}
         className="fixed bottom-24 end-6 z-40 bg-gradient-to-r from-green-600 to-emerald-600 text-white p-4 rounded-full shadow-lg hover:shadow-xl transition-all"
@@ -201,6 +218,7 @@ export default function BookingScheduler({ floatingVisible = true }: { floatingV
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
         </svg>
       </motion.button>
+      )}
 
       {/* Booking Modal */}
       <AnimatePresence>

@@ -773,16 +773,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
         </AnimatePresence>
       </motion.button>
 
-      {/* Notification Badge */}
-      {!isOpen && (
-        <motion.div
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          className="fixed bottom-[3.5rem] right-4 sm:bottom-[4.5rem] sm:right-6 z-50 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center"
-        >
-          1
-        </motion.div>
-      )}
+      {/* No unread-count badge: there are never unread messages, and a fake "1" erodes trust. */}
 
       {/* Chat Window */}
       <AnimatePresence>
