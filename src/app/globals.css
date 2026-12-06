@@ -319,3 +319,22 @@
     font-family: 'Noto Sans SC', 'Microsoft YaHei', system-ui, sans-serif;
   }
 }
+
+/* Google whole-page translation (src/lib/machine-translation.ts): hide Google's
+   banner, tooltips and highlight; the site's own language menu and notice replace them. */
+.goog-te-banner-frame,
+iframe.skiptranslate,
+.goog-te-balloon-frame,
+#goog-gt-tt,
+.goog-te-spinner-pos,
+.VIpgJd-ZVi9od-ORHb-OEVmcd,
+.VIpgJd-ZVi9od-aZ2wEe-wOHMyf {
+  display: none !important;
+}
+body {
+  top: 0 !important;
+}
+.goog-text-highlight {
+  background: none !important;
+  box-shadow: none !important;
+}

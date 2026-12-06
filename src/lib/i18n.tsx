@@ -1,6 +1,7 @@
 'use client'
 
 import { createContext, useContext, useState, useEffect, ReactNode } from 'react'
+import { activeTranslation, chooseTranslation } from '@/lib/machine-translation'
 
 export type Language = 'en' | 'fr' | 'pt' | 'es' | 'de' | 'ar' | 'zh'
 
@@ -150,38 +151,33 @@ interface LanguageContextType {
 
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined)
 
+// The whole page is machine-translated by Google (see machine-translation.ts), so
+// the site always renders its English text and `t()` returns English: mixing a
+// few hand-translated phrases into a machine-translated page would confuse the
+// translator. `language` is the language the visitor chose to read in.
 export function LanguageProvider({ children }: { children: ReactNode }) {
-  const [language, setLanguage] = useState<Language>('en')
+  const [language, setLanguageState] = useState<Language>('en')
 
-  // Auto-detect language on mount
+  // No automatic translation from the browser language: text is only sent to
+  // Google after the visitor explicitly picks a language.
   useEffect(() => {
-    const savedLang = localStorage.getItem('language') as Language
-    if (savedLang && SUPPORTED_LANGUAGES.includes(savedLang)) {
-      setLanguage(savedLang)
-    } else {
-      // Auto-detect from browser
-      const browserLang = navigator.language.split('-')[0] as Language
-      if (SUPPORTED_LANGUAGES.includes(browserLang)) {
-        setLanguage(browserLang)
-      }
-    }
+    setLanguageState(activeTranslation())
   }, [])
 
-  // Save language preference and update document direction
   useEffect(() => {
-    localStorage.setItem('language', language)
-    // Update document direction for RTL languages
     const isRTL = RTL_LANGUAGES.includes(language)
     document.documentElement.dir = isRTL ? 'rtl' : 'ltr'
-    document.documentElement.lang = language
   }, [language])
+
+  const setLanguage = (next: Language) => {
+    if (next === language) return
+    chooseTranslation(next)
+  }
 
   const isRTL = RTL_LANGUAGES.includes(language)
   const dir = isRTL ? 'rtl' : 'ltr'
 
-  const t = (key: string): string => {
-    return translations[key]?.[language] || translations[key]?.en || key
-  }
+  const t = (key: string): string => translations[key]?.en || key
 
   return (
     <LanguageContext.Provider value={{ language, setLanguage, t, isRTL, dir }}>
@@ -225,8 +221,9 @@ export function LanguageSwitcher() {
   return (
     <div className="relative">
       <button
+        translate="no"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+        className="notranslate flex items-center gap-2 px-3 py-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
         aria-label="Select language"
       >
         <span className="text-lg">{currentLang?.flag}</span>
@@ -245,6 +242,9 @@ export function LanguageSwitcher() {
         <>
           <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
           <div className="absolute end-0 mt-2 w-44 bg-white dark:bg-gray-800 rounded-lg shadow-lg border border-gray-200 dark:border-gray-700 z-50 overflow-hidden max-h-80 overflow-y-auto">
+            <p className="px-4 pb-1 pt-2.5 text-[11px] leading-4 text-gray-500 dark:text-gray-400">
+              Other languages are machine-translated by Google.
+            </p>
             {languages.map((lang) => (
               <button
                 key={lang.code}
@@ -252,7 +252,8 @@ export function LanguageSwitcher() {
                   setLanguage(lang.code as Language)
                   setIsOpen(false)
                 }}
-                className={`w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${
+                translate="no"
+                className={`notranslate w-full flex items-center gap-3 px-4 py-2.5 text-left hover:bg-gray-100 dark:hover:bg-gray-700 transition-colors ${
                   language === lang.code ? 'bg-blue-50 dark:bg-blue-900/20' : ''
                 }`}
               >

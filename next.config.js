@@ -24,14 +24,14 @@ const ENFORCED_CSP = ["frame-ancestors 'self'", "object-src 'none'", "base-uri '
 const REPORT_ONLY_CSP = [
   "default-src 'self'",
   // The development server needs eval for hot reloading; production does not.
-  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'"}`,
-  "style-src 'self' 'unsafe-inline'",
+  `script-src 'self' 'unsafe-inline' https://translate.google.com https://translate.googleapis.com https://translate-pa.googleapis.com${process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'"}`,
+  "style-src 'self' 'unsafe-inline' https://www.gstatic.com https://translate.googleapis.com",
   "img-src 'self' data: blob: https:",
   // Admin-added gallery and case-study videos may come from any https host.
   "media-src 'self' blob: https:",
   "font-src 'self' data:",
-  "connect-src 'self' https://api.web3forms.com https://api.cloudinary.com https://*.public.blob.vercel-storage.com",
-  "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
+  "connect-src 'self' https://api.web3forms.com https://api.cloudinary.com https://*.public.blob.vercel-storage.com https://translate.googleapis.com https://translate-pa.googleapis.com",
+  "frame-src https://www.youtube-nocookie.com https://www.youtube.com https://translate.google.com",
   "frame-ancestors 'self'",
   "object-src 'none'",
   "base-uri 'self'",

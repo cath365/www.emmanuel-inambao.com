@@ -111,7 +111,7 @@ export default function Hero() {
 
             {/* Identity: who he is and where. */}
             <motion.div initial="hidden" animate="visible" variants={itemVariants}>
-              <p className="text-xl font-semibold text-[#10243E] dark:text-white sm:text-2xl">
+              <p translate="no" className="notranslate text-xl font-semibold text-[#10243E] dark:text-white sm:text-2xl">
                 {profile.name}
               </p>
               <p className="mt-1 text-sm font-medium text-[#39495A] dark:text-dark-200 sm:text-base">

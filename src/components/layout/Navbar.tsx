@@ -60,7 +60,7 @@ export default function Navbar() {
             aria-label="Emmanuel Inambao - Home"
           >
             <Cpu className="w-5 h-5 text-[#526E8A] dark:text-primary-400" aria-hidden="true" />
-            <span className="hidden sm:inline">E.Inambao</span>
+            <span translate="no" className="notranslate hidden sm:inline">E.Inambao</span>
           </Link>
 
           {/* Desktop Navigation */}

@@ -26,6 +26,7 @@ const AIChatbot = dynamic(() => import('@/components/ui/AIChatbot'), { ssr: fals
 const CookieConsent = dynamic(() => import('@/components/ui/CookieConsent'), { ssr: false })
 const BookingScheduler = dynamic(() => import('@/components/ui/BookingScheduler'), { ssr: false })
 const ContactLauncher = dynamic(() => import('@/components/ui/ContactLauncher'), { ssr: false })
+const MachineTranslation = dynamic(() => import('@/components/ui/MachineTranslation'), { ssr: false })
 const CommandPalette = dynamic(() => import('@/components/ui/CommandPalette'), { ssr: false })
 const EasterEggs = dynamic(() => import('@/components/ui/EasterEggs'), { ssr: false })
 
@@ -66,6 +67,7 @@ export default function Providers({
                             {!isAdminPage && <BookingScheduler showButton={false} />}
                             {!isAdminPage && <ContactLauncher />}
                             {!isAdminPage && <CookieConsent />}
+                            {!isAdminPage && <MachineTranslation />}
                             {!isAdminPage && <CommandPalette />}
                             {!isAdminPage && <EasterEggs />}
                             <ServiceWorkerRegistrar />

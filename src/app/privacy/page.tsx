@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMetadata({
   path: '/privacy',
 })
 
-const LAST_UPDATED = '3 December 2026'
+const LAST_UPDATED = '7 December 2026'
 
 // The Tailwind typography plugin is not installed, so prose styles are applied
 // explicitly here (same approach as the blog article body).
@@ -89,15 +89,13 @@ export default function PrivacyPage() {
           <h2 className={H2}>How data is stored</h2>
           <ul className={UL}>
             <li>
-              Public portfolio content (profile, projects, case studies) is stored in Vercel Blob
-              (public store).
+              Portfolio content (profile, projects, case studies) and visitor and client data
+              (messages, bookings, newsletter addresses, analytics) are stored in a Postgres
+              database hosted by Neon. Visitor and client data is never published.
             </li>
             <li>
-              Visitor and client data (messages, bookings, newsletter addresses, analytics) is
-              stored in Vercel Blob (private store) — never public.
-            </li>
-            <li>
-              Uploaded media (for example, testimonial photos and videos) is stored on Cloudinary.
+              Uploaded media (project photos and videos, testimonial photos and videos, documents)
+              is stored on Cloudinary.
             </li>
             <li>Admin access is protected by an HMAC-signed, httpOnly session cookie.</li>
           </ul>
@@ -110,8 +108,13 @@ export default function PrivacyPage() {
           <ul className={UL}>
             <li>Resend (email delivery, when configured)</li>
             <li>Formspree or Web3Forms (form delivery fallbacks)</li>
-            <li>Vercel (hosting, Blob storage and Analytics)</li>
+            <li>Vercel (hosting and Analytics)</li>
+            <li>Neon (database)</li>
             <li>Cloudinary (media storage)</li>
+            <li>
+              Google Translate, only if you choose a language other than English: the page text is
+              sent to Google to be translated. Nothing is sent to Google while you read in English.
+            </li>
             <li>Groq (AI assistant and case-study generation)</li>
           </ul>
           <p className={P}>
