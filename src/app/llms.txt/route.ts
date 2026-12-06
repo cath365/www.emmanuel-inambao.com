@@ -9,6 +9,8 @@ import { defaultProjects, mergeWithCurrentCatalog, type Project } from '@/lib/pr
 import { getInitialPortfolio } from '@/lib/portfolio-server'
 import { getAllCaseStudies } from '@/lib/case-study-runtime'
 import { blogPosts } from '@/lib/blog-posts'
+import { getPublishedResearch } from '@/lib/research-store'
+import { PUBLICATION_STATUSES, RESEARCH_KINDS, isPeerReviewed } from '@/lib/research'
 
 /** Ends text with a full stop so the following "Status:" reads as a new sentence. */
 function sentence(text: string | undefined) {
@@ -26,6 +28,7 @@ export async function GET() {
   const projects: Project[] =
     Array.isArray(saved) && saved.length > 0 ? mergeWithCurrentCatalog(saved) : defaultProjects
   const studies = await getAllCaseStudies() // published only
+  const research = await getPublishedResearch() // published only
 
   const body = `# Emmanuel Inambao — Engineering Portfolio
 
@@ -41,6 +44,7 @@ ${[
   link('Home', '/', 'Overview, key projects, experience, skills and contact.'),
   link('Projects', '/projects', 'Full project directory with problem, system logic, architecture, outcomes and status.'),
   link('Case Studies', '/case-studies', 'Technical documentation of selected engineering work.'),
+  link('Research', '/research', 'Technical reports, investigations and publications, labelled by type, status and peer review.'),
   link('Blog', '/blog', 'Engineering notes on ESP32, IoT dashboards, PCB design and field prototypes.'),
   link('Hire / Work With Me', '/hire', 'Engagement options, process and professional dossier.'),
   link('Capabilities', '/capabilities', 'Institutional capabilities for government, aviation, education and business.'),
@@ -62,7 +66,19 @@ ${projects
 
 ${studies.map((study) => link(study.title, `/case-studies/${study.slug}`, `Status: ${study.status}.`)).join('\n')}
 
-## Blog
+${research.length ? `## Research and publications
+
+${research
+  .map((item) =>
+    link(
+      item.title,
+      `/research/${item.slug}`,
+      `${RESEARCH_KINDS[item.kind]}. ${PUBLICATION_STATUSES[item.status]}. ${isPeerReviewed(item) ? 'Peer-reviewed.' : 'Not peer-reviewed.'}`
+    )
+  )
+  .join('\n')}
+
+` : ''}## Blog
 
 ${Object.entries(blogPosts)
   .map(([slug, post]) => link(post.title, `/blog/${slug}`))

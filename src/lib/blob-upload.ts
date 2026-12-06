@@ -67,6 +67,8 @@ function blobFolder(type: string, projectId?: string | null): string {
       return 'portfolio/experience'
     case 'service':
       return 'portfolio/services'
+    case 'research':
+      return 'portfolio/research'
     default:
       return 'portfolio/uploads'
   }
@@ -82,6 +84,38 @@ export type ImageStoreResult = {
 function errorMessage(error: unknown): string {
   if (error instanceof Error) return error.message
   return String(error)
+}
+
+/** True when the bytes start with the PDF signature, whatever the name or declared type says. */
+export async function isPdfFile(file: Blob): Promise<boolean> {
+  const head = new Uint8Array(await file.slice(0, 5).arrayBuffer())
+  return Array.from(head, (byte) => String.fromCharCode(byte)).join('') === '%PDF-'
+}
+
+/**
+ * Stores a PDF in the public Vercel Blob store. Same contract as
+ * storeImageInBlob: null when no store is configured, throws on failure.
+ * The caller must have checked the bytes with isPdfFile first.
+ */
+export async function storePdfInBlob(file: File, type: string): Promise<ImageStoreResult | null> {
+  const token = publicBlobToken()
+  if (!token) return null
+  if (file.size > BLOB_UPLOAD_LIMIT) throw new Error('PDF is too large for direct storage.')
+  // A random suffix keeps the address unguessable until the entry is published.
+  const pathname = `${blobFolder(type)}/${baseName(file.name)}.pdf`
+  try {
+    const blob = await put(pathname, file, {
+      access: 'public',
+      addRandomSuffix: true,
+      contentType: 'application/pdf',
+      token,
+    })
+    return { url: blob.url, pathname: blob.pathname, size: file.size, contentType: 'application/pdf' }
+  } catch (error) {
+    throw new Error(
+      `Blob storage is unavailable. Check that the public Blob store is connected to Production. (${errorMessage(error)})`
+    )
+  }
 }
 
 /**

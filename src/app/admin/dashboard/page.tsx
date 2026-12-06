@@ -41,6 +41,7 @@ import {
   Monitor,
   RefreshCw,
   Sparkles,
+  Microscope,
   GraduationCap,
 } from 'lucide-react'
 import { useAuth } from '@/lib/auth'
@@ -60,12 +61,14 @@ import ResourcesEditor from '@/components/admin/ResourcesEditor'
 import GalleryEditor from '@/components/admin/GalleryEditor'
 import SkillsEditor from '@/components/admin/SkillsEditor'
 import CaseStudyManager from '@/components/admin/CaseStudyManager'
+import ResearchManager from '@/components/admin/ResearchManager'
 import MarketPricingManager from '@/components/admin/MarketPricingManager'
 import InstitutionalProgramsEditor from '@/components/admin/InstitutionalProgramsEditor'
 
 type TabType =
   | 'projects'
   | 'caseStudies'
+  | 'research'
   | 'marketPricing'
   | 'profile'
   | 'experience'
@@ -506,6 +509,17 @@ export default function AdminDashboard() {
               AI Case Studies
             </button>
             <button
+              onClick={() => setActiveTab('research')}
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
+                activeTab === 'research'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+              }`}
+            >
+              <Microscope className="h-5 w-5" />
+              Research
+            </button>
+            <button
               onClick={() => setActiveTab('marketPricing')}
               className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
                 activeTab === 'marketPricing'
@@ -925,6 +939,15 @@ export default function AdminDashboard() {
               exit={{ opacity: 0, x: -20 }}
             >
               <CaseStudyManager />
+            </motion.div>
+          ) : activeTab === 'research' ? (
+            <motion.div
+              key="research"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+            >
+              <ResearchManager />
             </motion.div>
           ) : activeTab === 'marketPricing' ? (
             <motion.div

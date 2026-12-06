@@ -998,3 +998,143 @@ test('profile upload handlers do not save a stale draft', () => {
     )
   }
 })
+
+// ---- Research & publications ----
+
+const research = () => load('src/lib/research.ts')
+const publishable = (overrides = {}) => ({
+  title: 'Field test of a GSM telemetry link',
+  abstract: 'Measured link reliability over four weeks.',
+  kind: 'technical-report',
+  status: 'self-published',
+  authors: ['Emmanuel Inambao'],
+  documentUrl: 'https://example.com/report.pdf',
+  draft: false,
+  ...overrides,
+})
+
+test('research validation never fills in authors, DOI, venue or dates', () => {
+  const result = research().validateResearchItem({ title: 'Untitled draft' })
+  assert.equal(result.ok, true)
+  const item = result.item
+  assert.deepEqual(item.authors, [])
+  assert.equal(item.doi, '')
+  assert.equal(item.venue, '')
+  assert.equal(item.publicationDate, '')
+  assert.equal(item.draft, true, 'new entries are private drafts unless explicitly published')
+  assert.equal(item.peerReviewed, false)
+})
+
+test('research cannot be published without abstract, authors and a way to read it', () => {
+  const { validateResearchItem } = research()
+  assert.match(validateResearchItem(publishable({ abstract: '' })).error, /abstract/i)
+  assert.match(validateResearchItem(publishable({ authors: [] })).error, /author/i)
+  assert.match(validateResearchItem(publishable({ documentUrl: '' })).error, /document, a DOI or an external link/i)
+  assert.equal(validateResearchItem(publishable()).ok, true)
+})
+
+test('peer review can only be claimed for accepted or published work', () => {
+  const { validateResearchItem, researchGroup, isPeerReviewed } = research()
+  const preprint = validateResearchItem(publishable({ status: 'preprint', peerReviewed: true }))
+  assert.equal(preprint.ok, false)
+  const asDraft = validateResearchItem(publishable({ status: 'under-review', peerReviewed: true, draft: true }))
+  assert.equal(asDraft.ok, true)
+  assert.equal(isPeerReviewed(asDraft.item), false, 'a stray flag on unpublished work is never displayed')
+  const journal = validateResearchItem(publishable({ kind: 'journal-article', status: 'published', peerReviewed: true }))
+  assert.equal(researchGroup(journal.item), 'peer-reviewed')
+  const report = validateResearchItem(publishable())
+  assert.equal(researchGroup(report.item), 'reports')
+  const docs = validateResearchItem(publishable({ kind: 'project-documentation' }))
+  assert.equal(researchGroup(docs.item), 'documentation')
+})
+
+test('research DOIs and links are validated, not guessed', () => {
+  const { validateResearchItem, normalizeDoi } = research()
+  assert.equal(normalizeDoi('https://doi.org/10.1109/ABC.2026.1234'), '10.1109/ABC.2026.1234')
+  assert.equal(normalizeDoi('doi: 10.5281/zenodo.123'), '10.5281/zenodo.123')
+  assert.equal(normalizeDoi('not-a-doi'), '')
+  assert.match(validateResearchItem(publishable({ doi: '12345' })).error, /DOI/)
+  assert.match(validateResearchItem(publishable({ links: [{ label: 'ORCID', url: 'javascript:alert(1)' }] })).error, /ORCID/)
+  assert.match(validateResearchItem(publishable({ documentUrl: 'ftp://x/y.pdf' })).error, /https/)
+  assert.match(validateResearchItem(publishable({ publicationDate: '2026-13' })).error, /YYYY/)
+})
+
+function researchApi({ authenticated = true, stored = [], token = 'private-token' } = {}) {
+  if (token) process.env.PRIVATE_BLOB_READ_WRITE_TOKEN = token
+  const state = { stored, revalidated: 0 }
+  const api = load('src/app/api/research/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => authenticated },
+    'next/cache': { revalidateTag: () => state.revalidated++, unstable_cache: (fn) => fn },
+    '@/lib/blob-json': {
+      storageError: () => 'storage unavailable',
+      readPrivateJson: async () => state.stored,
+      updatePrivateJson: async (_path, _fallback, update) => (state.stored = update(state.stored)),
+    },
+  })
+  return { api, state }
+}
+
+test('research admin API requires login for reading and writing', async () => {
+  const { api } = researchApi({ authenticated: false })
+  assert.equal((await api.GET()).status, 401)
+  assert.equal((await api.POST(request('research', { action: 'save', item: publishable() }))).status, 401)
+})
+
+test('research saves drafts, publishes, keeps slugs unique and revalidates the public page', async () => {
+  const { api, state } = researchApi()
+  const first = await (await api.POST(request('research', { action: 'save', item: publishable({ draft: true }) }))).json()
+  assert.equal(first.item.draft, true)
+  const second = await (await api.POST(request('research', { action: 'save', item: publishable() }))).json()
+  assert.notEqual(second.item.slug, first.item.slug)
+  assert.equal(state.stored.length, 2)
+  assert.equal(state.revalidated, 2)
+  const bad = await api.POST(request('research', { action: 'save', item: publishable({ authors: [] }) }))
+  assert.equal(bad.status, 400)
+  assert.equal(state.stored.length, 2, 'a rejected entry is not stored')
+})
+
+test('public research reads exclude drafts', async () => {
+  process.env.PRIVATE_BLOB_READ_WRITE_TOKEN = 'private-token'
+  const { validateResearchItem } = research()
+  const stored = [
+    validateResearchItem(publishable({ id: 'a', title: 'Published one' })).item,
+    validateResearchItem(publishable({ id: 'b', title: 'Secret draft', draft: true })).item,
+  ]
+  const store = load('src/lib/research-store.ts', {
+    'next/cache': { unstable_cache: (fn) => fn },
+    '@/lib/blob-json': { readPrivateJson: async () => stored, updatePrivateJson: async () => {} },
+  })
+  const published = await store.getPublishedResearch()
+  assert.deepEqual(published.map((item) => item.title), ['Published one'])
+  assert.equal(await store.getResearchBySlug(stored[1].slug), null)
+  assert.equal((await store.getResearchBySlug(stored[1].slug, { includeDrafts: true })).title, 'Secret draft')
+})
+
+test('research uploads accept only real PDFs, checked by content', async () => {
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'blob-token'
+  let stored = null
+  const api = load('src/app/api/upload/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+    '@vercel/blob': {
+      put: async (pathname, file, options) => {
+        stored = { pathname, contentType: options.contentType, random: options.addRandomSuffix }
+        return { url: `https://abc.public.blob.vercel-storage.com/${pathname}`, pathname }
+      },
+      list: async () => ({ blobs: [], cursor: undefined, hasMore: false }),
+      get: async () => null,
+      del: async () => {},
+      head: async () => null,
+      BlobPreconditionFailedError: class extends Error {},
+    },
+  })
+  const fake = new File(['<html>not a pdf</html>'], 'paper.pdf', { type: 'application/pdf' })
+  assert.equal((await api.POST(uploadRequest(fake, 'research'))).status, 400)
+  assert.equal(stored, null)
+
+  const real = new File(['%PDF-1.7\n...'], 'paper.pdf', { type: 'application/pdf' })
+  const response = await api.POST(uploadRequest(real, 'research'))
+  assert.equal(response.status, 200)
+  assert.equal(stored.contentType, 'application/pdf')
+  assert.equal(stored.random, true, 'draft PDFs get an unguessable address')
+  assert.match(stored.pathname, /^portfolio\/research\//)
+})

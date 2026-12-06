@@ -5,6 +5,11 @@ import { PERSON_ID, PERSON_NAME, WEBSITE_ID, absoluteUrl } from '@/lib/seo'
 import type { CaseStudy } from '@/lib/case-studies'
 import { MATURITY_LABELS, resolveMaturity } from '@/lib/case-studies'
 import type { Project } from '@/lib/project-catalog'
+import {
+  PUBLICATION_STATUSES,
+  isPeerReviewed,
+  type ResearchItem,
+} from '@/lib/research'
 
 const SAME_AS = [
   'https://github.com/cath365',
@@ -143,5 +148,75 @@ export function generateCaseStudySchema(study: CaseStudy) {
       name: study.title,
       creativeWorkStatus: maturity ? `${MATURITY_LABELS[maturity]} (${study.status})` : study.status,
     },
+  }
+}
+
+// schema.org type per kind of work. Only peer-reviewed or article-type work is
+// a ScholarlyArticle; reports and documentation are not presented as scholarship.
+function researchType(item: ResearchItem) {
+  if (isPeerReviewed(item)) return 'ScholarlyArticle'
+  switch (item.kind) {
+    case 'research-article':
+    case 'conference-paper':
+    case 'journal-article':
+      return 'ScholarlyArticle'
+    case 'technical-report':
+    case 'engineering-investigation':
+      return 'Report'
+    case 'project-documentation':
+      return 'TechArticle'
+    case 'thesis':
+      return 'Thesis'
+    default:
+      return 'CreativeWork'
+  }
+}
+
+/** Authors exactly as entered; the site owner is linked to the Person entity. */
+function researchAuthors(authors: string[]) {
+  return authors.map((name) =>
+    name.trim().toLowerCase() === PERSON_NAME.toLowerCase()
+      ? personRef
+      : { '@type': 'Person', name }
+  )
+}
+
+export function generateResearchSchema(item: ResearchItem) {
+  const url = absoluteUrl('/research/' + item.slug)
+  const doiUrl = item.doi ? `https://doi.org/${item.doi}` : ''
+  const sameAs = [doiUrl, ...item.links.map((link) => link.url)].filter(Boolean)
+  const scholarlyVenue = ['journal-article', 'conference-paper'].includes(item.kind)
+  return {
+    '@context': 'https://schema.org',
+    '@type': researchType(item),
+    '@id': url + '#work',
+    headline: item.title,
+    name: item.title,
+    abstract: item.abstract,
+    url,
+    mainEntityOfPage: url,
+    inLanguage: 'en',
+    author: researchAuthors(item.authors),
+    creativeWorkStatus: PUBLICATION_STATUSES[item.status],
+    ...(item.publicationDate ? { datePublished: item.publicationDate } : {}),
+    ...(item.researchAreas.length ? { keywords: item.researchAreas.join(', ') } : {}),
+    ...(item.venue
+      ? scholarlyVenue
+        ? { isPartOf: { '@type': 'CreativeWork', name: item.venue } }
+        : { publisher: { '@type': 'Organization', name: item.venue } }
+      : {}),
+    ...(item.doi
+      ? { identifier: { '@type': 'PropertyValue', propertyID: 'DOI', value: item.doi, url: doiUrl } }
+      : {}),
+    ...(sameAs.length ? { sameAs } : {}),
+    ...(item.documentUrl
+      ? {
+          encoding: {
+            '@type': 'MediaObject',
+            contentUrl: item.documentUrl,
+            ...(/\.pdf($|\?)/i.test(item.documentUrl) ? { encodingFormat: 'application/pdf' } : {}),
+          },
+        }
+      : {}),
   }
 }

@@ -3,6 +3,7 @@ import { defaultProjects, mergeWithCurrentCatalog, type Project } from '@/lib/pr
 import { getAllCaseStudies } from '@/lib/case-study-runtime'
 import { getInitialPortfolio } from '@/lib/portfolio-server'
 import { blogPosts } from '@/lib/blog-posts'
+import { getPublishedResearch } from '@/lib/research-store'
 import { SITE_URL as baseUrl } from '@/lib/site'
 
 // Rebuilt periodically so projects and case studies added in admin reach search engines.
@@ -36,6 +37,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
       priority: 0.85,
     },
     { url: baseUrl + '/case-studies', lastModified, changeFrequency: 'monthly', priority: 0.9 },
+    { url: baseUrl + '/research', lastModified, changeFrequency: 'monthly', priority: 0.85 },
     { url: baseUrl + '/blog', lastModified, changeFrequency: 'weekly', priority: 0.85 },
     { url: baseUrl + '/start-project', lastModified, changeFrequency: 'monthly', priority: 0.9 },
     { url: baseUrl + '/cv', lastModified, changeFrequency: 'monthly', priority: 0.75 },
@@ -74,5 +76,13 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     priority: 0.7,
   }))
 
-  return [...staticPages, ...projectPages, ...caseStudyPages, ...blogPages]
+  // Published entries only; drafts never reach the sitemap.
+  const researchPages: MetadataRoute.Sitemap = (await getPublishedResearch()).map((item) => ({
+    url: baseUrl + '/research/' + item.slug,
+    lastModified: item.updatedAt ? new Date(item.updatedAt) : lastModified,
+    changeFrequency: 'yearly',
+    priority: 0.75,
+  }))
+
+  return [...staticPages, ...projectPages, ...caseStudyPages, ...researchPages, ...blogPages]
 }

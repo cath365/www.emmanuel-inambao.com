@@ -34,6 +34,11 @@ export function uploadDestination(type: string, fileName: string, projectId?: st
   } else if (type === 'experience') {
     folder = 'portfolio/experience'
     publicId = `experience-${Date.now()}`
+  } else if (type === 'research') {
+    folder = 'portfolio/research'
+    // "raw" files keep only the extension written into the public id, so it is
+    // included here to give the document URL a .pdf ending.
+    publicId = `research-${Date.now()}-${fileName.replace(/\.pdf$/i, '').replace(/[^a-zA-Z0-9-]/g, '_').slice(0, 60)}.pdf`
   } else if (type === 'service') {
     folder = 'portfolio/services'
     publicId = `service-${Date.now()}`

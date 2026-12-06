@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server'
 import { v2 as cloudinary } from 'cloudinary'
 import { publicBlobToken } from '@/lib/blob-json'
-import { storeImageInBlob } from '@/lib/blob-upload'
+import { isPdfFile, storeImageInBlob, storePdfInBlob } from '@/lib/blob-upload'
 import { diagnoseStorage } from '@/lib/blob-diagnostics'
 
 function configureCloudinary(): boolean {
@@ -196,8 +196,41 @@ export async function POST(request: NextRequest) {
     const isResource = type === 'resource'
     const isGallery = type === 'gallery'
 
+    // Research documents: PDF only, checked by content rather than name, stored
+    // in the public Blob store when available, otherwise Cloudinary.
+    if (type === 'research') {
+      if (!(await isPdfFile(file))) {
+        return NextResponse.json({ error: 'Research documents must be PDF files.' }, { status: 400 })
+      }
+      if (blobReady) {
+        try {
+          const stored = await storePdfInBlob(file, type)
+          if (stored) {
+            return NextResponse.json({
+              success: true,
+              url: stored.url,
+              publicId: stored.pathname,
+              fileName: file.name,
+              storage: 'blob',
+            })
+          }
+        } catch (blobError) {
+          console.error('Blob PDF upload failed:', blobError instanceof Error ? blobError.message : blobError)
+          if (!cloudinaryReady) {
+            const diagnosis = await diagnoseStorage('public')
+            return NextResponse.json(
+              { error: diagnosis.ok ? 'The PDF could not be stored. Please try again.' : diagnosis.message },
+              { status: 503 }
+            )
+          }
+        }
+      }
+    }
+
     let validTypes: string[]
-    if (isCV) {
+    if (type === 'research') {
+      validTypes = ['application/pdf']
+    } else if (isCV) {
       validTypes = [...documentTypes, ...imageTypes]
     } else if (isVideo) {
       validTypes = [...videoTypes, ...imageTypes] // Allow images for thumbnails too
@@ -231,7 +264,9 @@ export async function POST(request: NextRequest) {
     const videoExtensions = ['.mp4', '.webm', '.mov', '.avi', '.mkv', '.3gp', '.wmv']
     const hasImageExt = imageExtensions.some((ext) => fileName.endsWith(ext))
     const hasVideoExt = videoExtensions.some((ext) => fileName.endsWith(ext))
-    const fileTypeValid = validTypes.includes(file.type) || hasImageExt || hasVideoExt
+    // Research PDFs were already verified by content above.
+    const fileTypeValid =
+      type === 'research' || validTypes.includes(file.type) || hasImageExt || hasVideoExt
 
     if (!fileTypeValid) {
       if (isCV) {

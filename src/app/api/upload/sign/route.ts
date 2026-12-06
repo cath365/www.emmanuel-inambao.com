@@ -26,6 +26,12 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'File too large. Maximum size is 100MB' }, { status: 400 })
   }
 
+  // Research documents must be PDFs. Large files go straight to Cloudinary, so
+  // only the declared type and extension can be checked here.
+  if (type === 'research' && (fileType !== 'application/pdf' || !/\.pdf$/i.test(fileName))) {
+    return NextResponse.json({ error: 'Research documents must be PDF files.' }, { status: 400 })
+  }
+
   const config = cloudinaryConfig()
   if (!config) {
     return NextResponse.json({ error: 'Cloudinary upload service is not configured for this deployment.' }, { status: 503 })
