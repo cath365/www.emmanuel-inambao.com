@@ -11,6 +11,7 @@ import { getAllCaseStudies } from '@/lib/case-study-runtime'
 import { blogPosts } from '@/lib/blog-posts'
 import { getPublishedResearch } from '@/lib/research-store'
 import { PUBLICATION_STATUSES, RESEARCH_KINDS, isPeerReviewed } from '@/lib/research'
+import { educationDates, educationEntries, educationSource } from '@/lib/education'
 
 /** Ends text with a full stop so the following "Status:" reads as a new sentence. */
 function sentence(text: string | undefined) {
@@ -91,6 +92,10 @@ ${Object.entries(blogPosts)
 - Full-Stack Software Systems — Next.js & React platforms, REST APIs, authentication, PostgreSQL / Prisma, dashboards and admin workflows.
 - Mobile Application Development — React Native & Expo for Android and iOS, API integration, release and deployment support.
 - Technical Project Planning & Management — Requirements, architecture, component lists, timelines, risks and testing plans.
+
+## Education and training
+
+${educationEntries.map(entry => `- ${entry.title} — ${[educationSource(entry), educationDates(entry)].filter(Boolean).join(' · ')}`).join('\n')}
 
 ## Contact
 

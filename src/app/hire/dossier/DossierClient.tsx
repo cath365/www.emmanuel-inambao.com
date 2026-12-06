@@ -14,6 +14,7 @@ import { useProfile } from '@/lib/profile'
 import { useProjects } from '@/lib/projects'
 import { useExperience } from '@/lib/experience'
 import { useSkills } from '@/lib/skills'
+import { educationDates, educationEntries, educationSource } from '@/lib/education'
 
 const selectedProjectIds = [
   'smart-walking-stick',
@@ -167,18 +168,13 @@ export default function DossierClient() {
               <section>
                 <h2 className="text-sm font-bold uppercase tracking-[0.15em] text-[#526E8A] dark:text-primary-400">Education & Training</h2>
                 <div className="mt-3 space-y-3 text-xs leading-5 text-[#4E5B69] dark:text-dark-300">
-                  <div>
-                    <p className="font-semibold text-[#10243E] dark:text-white">Diploma in Information Technology</p>
-                    <p>Chalimbana University in association with Phoenix Research Institute</p>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-[#10243E] dark:text-white">Basic Electronics and Programming</p>
-                    <p>TME Education · Certificate of Participation · 2023</p>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-[#10243E] dark:text-white">Software Engineering</p>
-                    <p>Tech Master Event · Six-month programme · 2023</p>
-                  </div>
+                  {educationEntries.map(entry => (
+                    <div key={entry.id}>
+                      <p className="font-semibold text-[#10243E] dark:text-white">{entry.title}</p>
+                      <p>{educationSource(entry)}</p>
+                      {educationDates(entry) && <p>{educationDates(entry)}</p>}
+                    </div>
+                  ))}
                 </div>
               </section>
 

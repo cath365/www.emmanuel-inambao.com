@@ -10,6 +10,7 @@ import {
   isPeerReviewed,
   type ResearchItem,
 } from '@/lib/research'
+import { formalQualifications } from '@/lib/education'
 
 const SAME_AS = [
   'https://github.com/cath365',
@@ -42,6 +43,17 @@ export function generatePersonSchema(options: { image?: string } = {}) {
     },
     // Tells search engines these profiles belong to the same person.
     sameAs: SAME_AS,
+    alumniOf: formalQualifications.map(entry => ({
+      '@type': 'CollegeOrUniversity',
+      name: entry.institution,
+      ...(entry.location ? { address: entry.location } : {}),
+    })),
+    hasCredential: formalQualifications.map(entry => ({
+      '@type': 'EducationalOccupationalCredential',
+      name: entry.title,
+      credentialCategory: 'diploma',
+      recognizedBy: { '@type': 'CollegeOrUniversity', name: entry.institution },
+    })),
     knowsAbout: [
       'Robotics',
       'Embedded Systems',

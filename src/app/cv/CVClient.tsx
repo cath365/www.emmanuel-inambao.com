@@ -17,6 +17,7 @@ import { useProjects } from '@/lib/projects'
 import { useExperience } from '@/lib/experience'
 import { useSkills } from '@/lib/skills'
 import { useInstitutionalPrograms } from '@/lib/institutional-programs'
+import { educationDates, educationEntries, educationSource } from '@/lib/education'
 
 const selectedProjectIds = [
   'smart-walking-stick',
@@ -198,18 +199,13 @@ export default function CVClient() {
                   <h2 className="text-lg font-semibold text-[#10243E] dark:text-white">Education & Technical Training</h2>
                 </div>
                 <div className="mt-4 space-y-4 text-sm leading-6 text-[#5D6875] dark:text-dark-400">
-                  <div>
-                    <p className="font-semibold text-[#10243E] dark:text-white">Diploma in Information Technology</p>
-                    <p>Chalimbana University in association with Phoenix Research Institute</p>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-[#10243E] dark:text-white">Basic Electronics and Programming</p>
-                    <p>TME Education · Certificate of Participation · 2023</p>
-                  </div>
-                  <div>
-                    <p className="font-semibold text-[#10243E] dark:text-white">Software Engineering</p>
-                    <p>Tech Master Event · Six-month programme · 2023</p>
-                  </div>
+                  {educationEntries.map(entry => (
+                    <div key={entry.id}>
+                      <p className="font-semibold text-[#10243E] dark:text-white">{entry.title}</p>
+                      <p>{educationSource(entry)}</p>
+                      {educationDates(entry) && <p>{educationDates(entry)}</p>}
+                    </div>
+                  ))}
                 </div>
               </div>
 

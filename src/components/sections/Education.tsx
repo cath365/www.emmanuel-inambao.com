@@ -9,6 +9,7 @@ import {
   GraduationCap,
   Wrench,
 } from 'lucide-react'
+import { educationDates, educationSource, formalQualifications } from '@/lib/education'
 
 const planningAreas = [
   {
@@ -110,6 +111,35 @@ export default function Education() {
             </div>
           </div>
         </motion.div>
+
+        {formalQualifications.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 16 }}
+            animate={isInView ? { opacity: 1, y: 0 } : {}}
+            transition={{ duration: 0.45, delay: 0.45 }}
+            className="mt-4 rounded-sm border border-[#DDD7CC] bg-white/65 p-6 dark:border-dark-800 dark:bg-dark-900/55"
+            aria-labelledby="formal-education-heading"
+          >
+            <p
+              id="formal-education-heading"
+              className="text-sm font-medium uppercase tracking-[0.18em] text-[#526E8A] dark:text-primary-400"
+            >
+              Formal education
+            </p>
+            <ul className="mt-3 space-y-3">
+              {formalQualifications.map(entry => (
+                <li key={entry.id} className="flex items-start gap-4">
+                  <GraduationCap className="mt-1 h-6 w-6 shrink-0 text-[#526E8A] dark:text-primary-400" />
+                  <div>
+                    <h3 className="text-lg font-semibold text-[#10243E] dark:text-white">{entry.title}</h3>
+                    <p className="text-sm leading-6 text-[#667384] dark:text-dark-400">{educationSource(entry)}</p>
+                    <p className="text-sm leading-6 text-[#667384] dark:text-dark-400">{educationDates(entry)}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </motion.div>
+        )}
       </div>
     </section>
   )
