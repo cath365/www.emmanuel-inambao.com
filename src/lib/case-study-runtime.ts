@@ -38,7 +38,12 @@ async function readDynamicCaseStudies(): Promise<CaseStudy[]> {
   }
 }
 
-export async function getAllCaseStudies(): Promise<CaseStudy[]> {
+interface ReadOptions {
+  /** Include studies marked draft. Only pass true for an authenticated admin. */
+  includeDrafts?: boolean
+}
+
+export async function getAllCaseStudies({ includeDrafts = false }: ReadOptions = {}): Promise<CaseStudy[]> {
   const dynamicStudies = await readDynamicCaseStudies()
   const merged = new Map<string, CaseStudy>()
 
@@ -49,10 +54,12 @@ export async function getAllCaseStudies(): Promise<CaseStudy[]> {
     merged.set(study.slug, staticStudy ? { ...staticStudy, ...study } : study)
   }
 
-  return Array.from(merged.values())
+  const all = Array.from(merged.values())
+  // Studies saved before the draft flag existed have no `draft` field and stay public.
+  return includeDrafts ? all : all.filter(study => study.draft !== true)
 }
 
-export async function getCaseStudyBySlug(slug: string): Promise<CaseStudy | null> {
-  const studies = await getAllCaseStudies()
+export async function getCaseStudyBySlug(slug: string, options: ReadOptions = {}): Promise<CaseStudy | null> {
+  const studies = await getAllCaseStudies(options)
   return studies.find(study => study.slug === slug) || null
 }

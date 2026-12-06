@@ -1,3 +1,71 @@
+/**
+ * How far a project has actually progressed. Shown as a badge so a concept,
+ * a prototype and a deployed system are never presented as equivalent.
+ */
+export type CaseStudyMaturity =
+  | 'concept'
+  | 'research'
+  | 'development'
+  | 'prototype'
+  | 'pilot'
+  | 'deployed'
+
+export const MATURITY_LABELS: Record<CaseStudyMaturity, string> = {
+  concept: 'Concept',
+  research: 'Research & development',
+  development: 'In development',
+  prototype: 'Prototype',
+  pilot: 'Field pilot',
+  deployed: 'Deployed / in use',
+}
+
+export const MATURITY_ORDER: CaseStudyMaturity[] = [
+  'concept',
+  'research',
+  'development',
+  'prototype',
+  'pilot',
+  'deployed',
+]
+
+/**
+ * Uses the explicit maturity when set; otherwise reads it from the documented
+ * status text. Returns null when the status does not clearly say, so no badge
+ * is shown rather than a guessed one.
+ */
+export function resolveMaturity(study: Pick<CaseStudy, 'maturity' | 'status'>): CaseStudyMaturity | null {
+  if (study.maturity && study.maturity in MATURITY_LABELS) return study.maturity
+  const status = (study.status || '').toLowerCase()
+  // Order matters, and errs toward the less mature reading:
+  //   "Concept / Prototype Planning"           → concept (the prototype is only planned)
+  //   "Research & Development / Pilot Design"  → research, not a pilot
+  //   "Prototype / Commercial Development"     → prototype
+  if (/\b(production|deployed|live|released)\b/.test(status)) return 'deployed'
+  if (/\b(concept|planning)\b/.test(status)) return 'concept'
+  if (/\bresearch\b|\br&d\b/.test(status)) return 'research'
+  if (/\bprototype\b/.test(status)) return 'prototype'
+  if (/\bpilot\b/.test(status)) return 'pilot'
+  if (/\bdevelopment\b/.test(status)) return 'development'
+  return null
+}
+
+export interface CaseStudyMedia {
+  type: 'image' | 'video'
+  url: string
+  caption: string
+}
+
+/** Only absolute http(s) URLs are rendered; anything else (e.g. javascript:) is dropped. */
+export function safeHttpUrl(value: unknown): string | null {
+  if (typeof value !== 'string') return null
+  try {
+    const url = new URL(value.trim())
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.toString() : null
+  } catch {
+    return null
+  }
+}
+
 export interface CaseStudy {
   slug: string
   title: string
@@ -21,6 +89,25 @@ export interface CaseStudy {
   technologies: string[]
   architecture: string[]
   links?: { label: string; href: string }[]
+
+  // ---- Added for the international case-study structure. All optional, so
+  // case studies saved before these existed keep loading unchanged. Empty
+  // fields are hidden on the public page and stay editable in admin.
+  /** Explicit maturity; when absent it is read from `status`. */
+  maturity?: CaseStudyMaturity
+  objectives?: string[]
+  hardware?: string[]
+  protocols?: string[]
+  /** Database, storage and API design notes. */
+  dataArchitecture?: string[]
+  implementation?: string[]
+  /** "Decision — reason" entries. */
+  decisions?: string[]
+  media?: CaseStudyMedia[]
+  /** Where the system is now: e.g. "Bench prototype, not field-deployed". */
+  deploymentStatus?: string
+  /** Hidden from public pages and the sitemap until approved in admin. */
+  draft?: boolean
 }
 
 export const caseStudies: CaseStudy[] = [

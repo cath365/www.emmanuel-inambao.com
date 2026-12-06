@@ -49,7 +49,7 @@ import { useProfile, Profile } from '@/lib/profile'
 import Link from 'next/link'
 import { normalizeWhatsAppNumber } from '@/lib/whatsapp'
 import { uploadAdminFile } from '@/lib/admin-upload'
-import { autoPublishCaseStudy } from '@/lib/case-study-publishing'
+import { autoDraftCaseStudy } from '@/lib/case-study-publishing'
 import Image from 'next/image'
 import ExperienceEditor from '@/components/admin/ExperienceEditor'
 import TestimonialEditor from '@/components/admin/TestimonialEditor'
@@ -332,22 +332,22 @@ export default function AdminDashboard() {
       const created = addProject(project)
       setNotification({
         type: 'success',
-        message: 'Project created. Writing its case study in the background…',
+        message: 'Project created. Drafting its case study in the background…',
       })
-      autoPublishCaseStudy(created)
+      autoDraftCaseStudy(created)
         .then(({ source }) =>
           setNotification({
             type: 'success',
             message:
               source === 'groq'
-                ? `Case study for "${created.title}" written by AI and published.`
-                : `Case study for "${created.title}" published from your project details (AI was busy). You can regenerate it in Case Studies.`,
+                ? `Draft case study for "${created.title}" written by AI. Review and publish it in Case Studies — it is not public yet.`
+                : `Draft case study for "${created.title}" built from your project details (AI was unavailable). Review and publish it in Case Studies — it is not public yet.`,
           })
         )
         .catch((error) =>
           setNotification({
             type: 'error',
-            message: `Project saved, but its case study could not be published: ${error instanceof Error ? error.message : 'unknown error'}. Generate it from Case Studies.`,
+            message: `Project saved, but its draft case study could not be saved: ${error instanceof Error ? error.message : 'unknown error'}. Generate it from Case Studies.`,
           })
         )
     } else {

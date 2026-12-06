@@ -118,6 +118,14 @@ function normalizeStudy(input: any, project: Project, fallback: CaseStudy): Case
     results: results.length ? results : fallback.results,
     technologies: safeStrings(input?.technologies, fallback.technologies),
     architecture: safeStrings(input?.architecture, fallback.architecture),
+    objectives: safeStrings(input?.objectives, []),
+    hardware: safeStrings(input?.hardware, []),
+    protocols: safeStrings(input?.protocols, []),
+    dataArchitecture: safeStrings(input?.dataArchitecture, []),
+    implementation: safeStrings(input?.implementation, []),
+    decisions: safeStrings(input?.decisions, []),
+    // Deployment status and maturity are factual claims: left for the admin to
+    // confirm rather than generated. Maturity is read from `status` until set.
     links: fallback.links,
   }
 }
@@ -133,7 +141,9 @@ async function generateWithGroq(project: Project, fallback: CaseStudy) {
 Use ONLY the supplied project record. Do not invent clients, dates, metrics, certifications, results, deployment status, commercial impact or technical details. If something is not documented, say "Not documented" or keep the wording generic. Distinguish prototype, active development and production accurately.
 
 Return ONLY a valid JSON object with these keys:
-title, subtitle, overview, status, timeline, role, projectType, organization, contribution, context, requirements, planning, challenge, solution, testing, outcome, futureImprovements, results, technologies, architecture.
+title, subtitle, overview, status, timeline, role, projectType, organization, contribution, context, requirements, planning, challenge, solution, testing, outcome, futureImprovements, results, technologies, architecture, objectives, hardware, protocols, dataArchitecture, implementation, decisions.
+
+objectives, hardware, protocols, dataArchitecture, implementation and decisions are arrays of short strings. hardware lists physical components (boards, sensors, actuators, modules); protocols lists communication protocols (e.g. I2C, MQTT, HTTP, GSM); dataArchitecture describes databases, storage and APIs; decisions are "Decision — reason" entries. Populate each ONLY with items explicitly named or directly implied by the project record; otherwise return an empty array. Never guess part numbers or protocols.
 
 Use projectType, organization and contribution from the project record when present. Do not upgrade "contributed to" into "led" or "built".
 requirements, planning, challenge, solution, testing and futureImprovements are arrays of short strings. Only populate requirements, planning, testing or futureImprovements when they can be directly supported by the supplied project record; otherwise return an empty array.

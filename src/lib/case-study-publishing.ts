@@ -36,9 +36,11 @@ export async function generateCaseStudy(project: Project): Promise<{ caseStudy: 
   return { caseStudy: payload.caseStudy, source: payload.source === 'groq' ? 'groq' : 'local', warning: payload.warning }
 }
 
-// Runs when a new project is created: writes the case study and publishes it without review.
-export async function autoPublishCaseStudy(project: Project) {
+// Runs when a new project is created: writes a case study and saves it as a DRAFT.
+// AI output is never published without review, because it can state things the
+// project record does not support. Approve it in admin → Case Studies.
+export async function autoDraftCaseStudy(project: Project) {
   const { caseStudy, source } = await generateCaseStudy(project)
-  await publishCaseStudy(caseStudy)
+  await publishCaseStudy({ ...caseStudy, draft: true })
   return { slug: caseStudy.slug, source }
 }
