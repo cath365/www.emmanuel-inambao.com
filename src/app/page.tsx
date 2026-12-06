@@ -22,19 +22,21 @@ export default function Home() {
   return (
     <>
       <SectionViewTracker />
+      {/* Order follows how a reviewer evaluates an engineer:
+          evidence → who → track record → capability → credentials → proof → engagement. */}
       <Hero />
       <Projects />
       <About />
-      <ClientLogos />
       <Experience />
       <Skills />
+      <ClientLogos />
       <HowIWork />
-      <Education />
-      <Services />
-      <GitHubContributions />
       <Certifications />
+      <Education />
       <OpenSource />
+      <GitHubContributions />
       <Testimonials />
+      <Services />
       <Gallery />
       <DownloadableResources />
       <FAQ />
