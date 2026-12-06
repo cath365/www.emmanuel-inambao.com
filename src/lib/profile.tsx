@@ -7,6 +7,10 @@ export interface Profile {
   name: string
   title: string
   subtitle: string
+  /** Homepage headline. Optional so profiles saved before it existed still load. */
+  headline?: string
+  /** Homepage introduction shown under the headline. */
+  intro?: string
   bio: string
   location: string
   email: string
@@ -29,6 +33,9 @@ const defaultProfile: Profile = {
   name: 'Emmanuel Inambao',
   title: 'Robotics & IoT Engineer | Full-Stack Systems Developer | Technical Project Manager',
   subtitle: 'Planning, designing, building and delivering practical technology systems',
+  headline: 'Engineering Intelligent Systems for Real-World Problems.',
+  intro:
+    'I am Emmanuel Inambao, a Zambian Robotics and IoT Engineer and Full-Stack Systems Developer building practical technology solutions across embedded systems, robotics, artificial intelligence and software engineering.',
   bio: 'I work across robotics, IoT, embedded systems, software engineering and technical project delivery. I take projects from problem definition and requirements through architecture, planning, prototyping, development, testing, deployment and improvement. At Robotix Institute, my work includes engineering, R&D, technical project coordination and project-based STEM programme planning.',
   location: 'Lusaka, Zambia',
   email: 'denuelinambao@gmail.com',
@@ -85,6 +92,10 @@ function normalizeProfileData(data: Partial<Profile> | null | undefined): Profil
   if (legacyTitles.has(String(data?.title || '').trim())) {
     merged.title = defaultProfile.title
   }
+  // A blank headline/intro saved from admin falls back to the default rather
+  // than leaving an empty heading on the homepage.
+  if (!String(merged.headline || '').trim()) merged.headline = defaultProfile.headline
+  if (!String(merged.intro || '').trim()) merged.intro = defaultProfile.intro
   if (String(data?.subtitle || '').trim() === 'Full-Stack Systems Engineer') {
     merged.subtitle = defaultProfile.subtitle
   }

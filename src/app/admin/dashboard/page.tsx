@@ -1493,7 +1493,33 @@ function ProfileEditor({ profile, onSave }: ProfileEditorProps) {
               />
             </div>
             <div className="sm:col-span-2">
-              <label className="mb-2 block text-sm font-medium text-dark-300">Bio</label>
+              <label className="mb-2 block text-sm font-medium text-dark-300">
+                Homepage headline
+              </label>
+              <input
+                type="text"
+                value={formData.headline || ''}
+                onChange={(e) => setFormData({ ...formData, headline: e.target.value })}
+                className="w-full rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
+                placeholder="Engineering Intelligent Systems for Real-World Problems."
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-2 block text-sm font-medium text-dark-300">
+                Homepage introduction
+              </label>
+              <textarea
+                value={formData.intro || ''}
+                onChange={(e) => setFormData({ ...formData, intro: e.target.value })}
+                rows={3}
+                className="w-full resize-none rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
+                placeholder="One or two sentences shown under the headline. Leave blank to use the default."
+              />
+            </div>
+            <div className="sm:col-span-2">
+              <label className="mb-2 block text-sm font-medium text-dark-300">
+                Bio (used by the AI assistant and profile summaries)
+              </label>
               <textarea
                 value={formData.bio}
                 onChange={(e) => setFormData({ ...formData, bio: e.target.value })}
