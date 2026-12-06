@@ -13,7 +13,8 @@ export default function Projects() {
   const isInView = useInView(ref, { once: true, margin: '-100px' })
   const { projects } = useProjects()
   const { t } = useLanguage()
-  const featuredProjects = projects.filter(project => project.featured).slice(0, 6)
+  // Seven slots so adding STEMBuild did not push an existing highlight off the homepage.
+  const featuredProjects = projects.filter(project => project.featured).slice(0, 7)
   const featuredIds = new Set(featuredProjects.map(project => project.id))
   const remainingProjects = projects.filter(project => !featuredIds.has(project.id))
 
