@@ -1,9 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { put } from '@vercel/blob'
 import { isAuthenticated } from '@/lib/auth-helpers'
 
 import { revalidateTag } from 'next/cache'
-import { readPublicJson, storageError, storageToken } from '@/lib/blob-json'
+import { storageError } from '@/lib/blob-json'
+import {
+  readPortfolioSection as readSection,
+  writePortfolioSection as writeSection,
+  WriteVerificationError,
+} from '@/lib/portfolio-sections'
 import { diagnoseStorage } from '@/lib/blob-diagnostics'
 import { PORTFOLIO_CACHE_TAG } from '@/lib/portfolio-server'
 
@@ -26,48 +30,12 @@ const ALLOWED_KEYS = [
   'institutionalPrograms',
 ]
 
-function blobPath(key: string) {
-  return `data/portfolio/${key}.json`
+// Case-study drafts are kept in private storage (see /api/case-studies). Any
+// entry marked draft is stripped here, so this public file can never hold one.
+function withoutDrafts(key: string, data: unknown) {
+  if (key !== 'caseStudies' || !Array.isArray(data)) return data
+  return data.filter((item) => !(item && typeof item === 'object' && (item as { draft?: unknown }).draft === true))
 }
-
-async function readSection(key: string) {
-  return readPublicJson<unknown>(blobPath(key))
-}
-
-async function writeSection(key: string, data: unknown) {
-  const token = storageToken('public')
-
-  const payload = JSON.stringify(data)
-  const blob = await put(blobPath(key), payload, {
-    access: 'public',
-    addRandomSuffix: false,
-    allowOverwrite: true,
-    contentType: 'application/json',
-    token,
-  })
-
-  // Read back what was just written. If this does not match, the save did not
-  // actually take effect and the admin must not be told it succeeded.
-  const verifyUrl = new URL(blob.url)
-  verifyUrl.searchParams.set('v', String(Date.now()))
-  const verification = await fetch(verifyUrl, { cache: 'no-store' })
-
-  if (!verification.ok) {
-    throw new WriteVerificationError(
-      `The file was written but could not be read back (HTTP ${verification.status}).`
-    )
-  }
-
-  const persisted = await verification.text()
-  if (persisted !== payload) {
-    // Almost always the CDN serving the previous version of the same path.
-    throw new WriteVerificationError(
-      'The file was written but the stored copy still shows the previous version.'
-    )
-  }
-}
-
-class WriteVerificationError extends Error {}
 
 export async function GET(request: NextRequest) {
   const key = request.nextUrl.searchParams.get('key')
@@ -83,7 +51,7 @@ export async function GET(request: NextRequest) {
       return NextResponse.json({ error: storageError('public') }, { status: 503 })
     data = null
   }
-  return NextResponse.json(data, {
+  return NextResponse.json(withoutDrafts(key, data), {
     headers: {
       'Cache-Control': 'no-store, no-cache, must-revalidate, max-age=0',
     },
@@ -99,7 +67,7 @@ export async function POST(request: NextRequest) {
     if (!key || !ALLOWED_KEYS.includes(key)) {
       return NextResponse.json({ error: 'Invalid key' }, { status: 400 })
     }
-    await writeSection(key, data)
+    await writeSection(key, withoutDrafts(key, data))
     revalidateTag(PORTFOLIO_CACHE_TAG)
     return NextResponse.json(
       { success: true, key, publishedAt: new Date().toISOString() },

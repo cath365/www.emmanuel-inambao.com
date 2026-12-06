@@ -13,7 +13,12 @@ import {
   type CaseStudyMaturity,
   type CaseStudyMedia,
 } from '@/lib/case-studies'
-import { generateCaseStudy, publishCaseStudy } from '@/lib/case-study-publishing'
+import {
+  generateCaseStudy,
+  loadSavedCaseStudies,
+  publishCaseStudy,
+  removeSavedCaseStudy,
+} from '@/lib/case-study-publishing'
 
 const INPUT =
   'w-full rounded-lg border border-dark-700 bg-dark-900 px-3 py-2.5 text-sm text-white outline-none focus:border-primary-500'
@@ -123,10 +128,7 @@ export default function CaseStudyManager() {
 
   const loadSaved = async () => {
     try {
-      const response = await fetch('/api/portfolio-data?key=caseStudies', { cache: 'no-store' })
-      const payload = await response.json()
-      if (!response.ok) throw new Error(payload?.error || 'Unable to load saved case studies.')
-      setSavedStudies(Array.isArray(payload) ? payload : [])
+      setSavedStudies(await loadSavedCaseStudies())
     } catch (error) {
       setMessage(error instanceof Error ? error.message : 'Unable to load saved case studies.')
     }
@@ -207,7 +209,7 @@ export default function CaseStudyManager() {
       setDraft(saved)
       setMessage(
         asDraft
-          ? 'Saved as draft. It is hidden from the public site and the sitemap. Use "Preview" to check it.'
+          ? 'Saved as a private draft. It is not on the public site, sitemap or AI assistant. Use "Preview" to check it.'
           : 'Published. It is now on the public case-study pages and in the sitemap.'
       )
     } catch (error) {
@@ -225,26 +227,11 @@ export default function CaseStudyManager() {
     setBusy(true)
     setMessage(revert ? 'Reverting…' : 'Removing case study…')
     try {
-      const next = savedStudies.filter((item) => item.slug !== slug)
-      const response = await fetch('/api/portfolio-data', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'include',
-        cache: 'no-store',
-        body: JSON.stringify({ key: 'caseStudies', data: next }),
-      })
-
-      const payload = await response.json().catch(() => null)
-      if (!response.ok || payload?.success !== true) {
-        setMessage(payload?.error || 'Could not update the case studies.')
-        return
-      }
-
-      setSavedStudies(next)
+      setSavedStudies(await removeSavedCaseStudy(slug))
       if (draft?.slug === slug) setDraft(null)
       setMessage(revert ? 'Reverted to the built-in version.' : 'Case study removed.')
-    } catch {
-      setMessage('Could not update the case studies.')
+    } catch (error) {
+      setMessage(error instanceof Error ? error.message : 'Could not update the case studies.')
     } finally {
       setBusy(false)
     }

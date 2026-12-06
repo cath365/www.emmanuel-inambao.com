@@ -1138,3 +1138,79 @@ test('research uploads accept only real PDFs, checked by content', async () => {
   assert.equal(stored.random, true, 'draft PDFs get an unguessable address')
   assert.match(stored.pathname, /^portfolio\/research\//)
 })
+
+// ---- Case-study drafts live in private storage ----
+
+function caseStudyStore({ published = [], drafts = [] } = {}) {
+  const state = { published, drafts, publicWrites: 0 }
+  const store = load('src/lib/case-study-store.ts', {
+    '@/lib/portfolio-sections': {
+      readPortfolioSection: async () => state.published,
+      writePortfolioSection: async (_key, data) => {
+        state.publicWrites++
+        state.published = data
+      },
+    },
+    '@/lib/blob-json': {
+      readPrivateJson: async () => state.drafts,
+      updatePrivateJson: async (_path, _fallback, update) => (state.drafts = update(state.drafts)),
+    },
+  })
+  return { store, state }
+}
+const study = (slug, extra = {}) => ({ slug, title: slug, ...extra })
+
+test('saving a case study as draft writes it privately and takes down the public copy', async () => {
+  const { store, state } = caseStudyStore({ published: [study('a'), study('b')] })
+  await store.saveStudy(study('a', { overview: 'edited' }), true)
+  assert.deepEqual(state.published.map((s) => s.slug), ['b'])
+  assert.equal(state.drafts.length, 1)
+  assert.equal(state.drafts[0].overview, 'edited')
+  assert.equal(state.drafts[0].draft, true)
+})
+
+test('publishing a draft moves it to the public file without a draft flag', async () => {
+  const { store, state } = caseStudyStore({ drafts: [study('a', { draft: true })] })
+  await store.saveStudy(study('a', { draft: true }), false)
+  assert.deepEqual(state.drafts, [])
+  assert.equal(state.published.length, 1)
+  assert.equal('draft' in state.published[0], false)
+})
+
+test('drafts left in the public file by older versions are moved to private storage', async () => {
+  const { store, state } = caseStudyStore({ published: [study('live'), study('secret', { draft: true })] })
+  assert.equal(await store.migratePublicDrafts(), 1)
+  assert.deepEqual(state.published.map((s) => s.slug), ['live'])
+  assert.deepEqual(state.drafts.map((s) => s.slug), ['secret'])
+  assert.equal(await store.migratePublicDrafts(), 0, 'running again changes nothing')
+  const all = await store.readAllSaved()
+  assert.deepEqual(all.map((s) => [s.slug, s.draft]), [['live', false], ['secret', true]])
+})
+
+test('the public portfolio-data endpoint never returns or stores case-study drafts', async () => {
+  let written = null
+  const api = load('src/app/api/portfolio-data/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+    'next/cache': { revalidateTag: () => {} },
+    '@/lib/portfolio-server': { PORTFOLIO_CACHE_TAG: 'portfolio-data' },
+    '@/lib/portfolio-sections': {
+      readPortfolioSection: async () => [study('live'), study('secret', { draft: true })],
+      writePortfolioSection: async (_key, data) => (written = data),
+      WriteVerificationError: class extends Error {},
+    },
+  })
+  const read = await api.GET(new NextRequest('https://portfolio.example/api/portfolio-data?key=caseStudies'))
+  assert.deepEqual((await read.json()).map((s) => s.slug), ['live'])
+  await api.POST(request('portfolio-data', { key: 'caseStudies', data: [study('x', { draft: true }), study('y')] }))
+  assert.deepEqual(written.map((s) => s.slug), ['y'])
+})
+
+test('case-study admin API requires login', async () => {
+  const api = load('src/app/api/case-studies/route.ts', {
+    '@/lib/auth-helpers': noAuth,
+    'next/cache': { revalidateTag: () => {} },
+    '@/lib/portfolio-server': { PORTFOLIO_CACHE_TAG: 'portfolio-data' },
+  })
+  assert.equal((await api.GET()).status, 401)
+  assert.equal((await api.POST(request('case-studies', { action: 'delete', slug: 'a' }))).status, 401)
+})

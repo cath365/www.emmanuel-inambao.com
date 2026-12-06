@@ -153,7 +153,10 @@ function compactPortfolioContext(sections: Record<string, unknown>) {
   const skills = Array.isArray(sections.skills) ? sections.skills : []
   const experiences = Array.isArray(sections.experiences) ? sections.experiences : []
   const certifications = Array.isArray(sections.certifications) ? sections.certifications : []
-  const storedCaseStudies = Array.isArray(sections.caseStudies) ? sections.caseStudies : []
+  // Drafts are never given to the public assistant.
+  const storedCaseStudies = (Array.isArray(sections.caseStudies) ? sections.caseStudies : []).filter(
+    (study: { draft?: unknown }) => study?.draft !== true
+  )
   const caseStudyMap = new Map<string, any>()
   for (const study of staticCaseStudies) caseStudyMap.set(study.slug, study)
   for (const study of storedCaseStudies) {

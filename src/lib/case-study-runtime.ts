@@ -3,6 +3,7 @@ import 'server-only'
 import { list } from '@vercel/blob'
 import { publicBlobToken } from '@/lib/blob-json'
 import { caseStudies as staticCaseStudies, type CaseStudy } from '@/lib/case-studies'
+import { readDrafts } from '@/lib/case-study-store'
 
 const DYNAMIC_CASE_STUDIES_PATH = 'data/portfolio/caseStudies.json'
 
@@ -43,8 +44,22 @@ interface ReadOptions {
   includeDrafts?: boolean
 }
 
+// Private drafts, for an authenticated admin's preview only.
+async function readDraftsSafely(): Promise<CaseStudy[]> {
+  if (!process.env.PRIVATE_BLOB_READ_WRITE_TOKEN?.trim()) return []
+  try {
+    return await readDrafts()
+  } catch (error) {
+    console.error('Unable to load case-study drafts:', error)
+    return []
+  }
+}
+
 export async function getAllCaseStudies({ includeDrafts = false }: ReadOptions = {}): Promise<CaseStudy[]> {
-  const dynamicStudies = await readDynamicCaseStudies()
+  const dynamicStudies = [
+    ...(await readDynamicCaseStudies()),
+    ...(includeDrafts ? await readDraftsSafely() : []),
+  ]
   const merged = new Map<string, CaseStudy>()
 
   for (const study of staticCaseStudies) merged.set(study.slug, study)
@@ -55,7 +70,8 @@ export async function getAllCaseStudies({ includeDrafts = false }: ReadOptions =
   }
 
   const all = Array.from(merged.values())
-  // Studies saved before the draft flag existed have no `draft` field and stay public.
+  // The public file never holds drafts any more, but older saves might until an
+  // admin opens Case Studies (which moves them), so keep filtering here too.
   return includeDrafts ? all : all.filter(study => study.draft !== true)
 }
 
