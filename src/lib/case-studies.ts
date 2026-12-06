@@ -217,7 +217,6 @@ export const caseStudies: CaseStudy[] = [
     ],
     technologies: ['Next.js', 'TypeScript', 'PostgreSQL', 'Neon', 'GitHub Integration', 'REST APIs', 'Queues', 'RBAC'],
     architecture: ['Authentication + organizations', 'Project control plane', 'Git integration', 'Deployment API + queue', 'Compute/workload model', 'Usage + billing model'],
-    links: [{ label: 'Live control plane', href: 'https://denuel-dev-control-plane.vercel.app/' }],
   },
   {
     slug: 'kulima-farm-marketplace',

@@ -151,7 +151,6 @@ export const defaultProjects: Project[] = [
     contribution: 'Built and developed by me',
     architecture: ['Next.js control plane', 'RBAC + audit layer', 'GitHub integration', 'Deployment queue', 'PostgreSQL data model', 'Compute/workload abstraction'],
     highlights: ['Organization RBAC', 'Deployment API', 'ZMW billing model', 'Region model: zm-lus-1'],
-    liveUrl: 'https://denuel-dev-control-plane.vercel.app/',
   },
   {
     id: 'kulima-farm-marketplace',
