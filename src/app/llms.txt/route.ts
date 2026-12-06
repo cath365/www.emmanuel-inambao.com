@@ -10,6 +10,12 @@ import { getInitialPortfolio } from '@/lib/portfolio-server'
 import { getAllCaseStudies } from '@/lib/case-study-runtime'
 import { blogPosts } from '@/lib/blog-posts'
 
+/** Ends text with a full stop so the following "Status:" reads as a new sentence. */
+function sentence(text: string | undefined) {
+  const trimmed = String(text || '').trim()
+  return !trimmed || /[.!?]$/.test(trimmed) ? trimmed : `${trimmed}.`
+}
+
 export const revalidate = 3600
 
 const link = (label: string, path: string, note?: string) =>
@@ -48,7 +54,7 @@ ${[
 ${projects
   .filter((project) => project?.id && project.title)
   .map((project) =>
-    link(project.title, `/projects/${project.id}`, [project.purpose, project.status && `Status: ${project.status}.`].filter(Boolean).join(' '))
+    link(project.title, `/projects/${project.id}`, [sentence(project.purpose), project.status && `Status: ${project.status}.`].filter(Boolean).join(' '))
   )
   .join('\n')}
 

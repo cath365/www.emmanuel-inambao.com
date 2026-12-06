@@ -27,6 +27,15 @@ interface PageMetadataInput {
   absoluteTitle?: boolean
 }
 
+// A page that sets its own `openGraph` loses the image Next.js generates from
+// app/opengraph-image.tsx for the root, so every page names it explicitly.
+const DEFAULT_SHARE_IMAGE = {
+  url: '/opengraph-image',
+  width: 1200,
+  height: 630,
+  alt: 'Emmanuel Inambao: Robotics & IoT Engineer, Full-Stack Systems Developer',
+}
+
 function withSuffix(title: string) {
   return title.includes(PERSON_NAME) ? title : `${title} | ${PERSON_NAME}`
 }
@@ -54,6 +63,7 @@ export function pageMetadata(input: PageMetadataInput): Metadata {
       locale: 'en_US',
       title: fullTitle,
       description,
+      images: [DEFAULT_SHARE_IMAGE],
       ...(input.type === 'article'
         ? {
             authors: [PERSON_NAME],
@@ -66,6 +76,7 @@ export function pageMetadata(input: PageMetadataInput): Metadata {
       card: 'summary_large_image',
       title: fullTitle,
       description,
+      images: [DEFAULT_SHARE_IMAGE.url],
     },
     ...(input.noIndex ? { robots: { index: false, follow: false } } : {}),
   }
