@@ -46,6 +46,7 @@ export const defaultProjects: Project[] = [
     featured: true,
     role: 'Embedded Systems & Full-Stack Developer',
     status: 'Prototype / Commercial Development',
+    githubUrl: 'https://github.com/cath365/Cooking-oil-dispensing.',
     projectType: 'Research & Development',
     organization: 'Independent R&D',
     contribution: 'Built and developed by me',
@@ -208,6 +209,37 @@ export const defaultProjects: Project[] = [
     highlights: ['Local web control', 'Rear reverse protection', 'Autonomous fallback design', 'Status lighting'],
   },
   {
+    // Evidence: github.com/cath365/STEMBuild- (README, docs/MVP_VALIDATION.md)
+    // and the live deployment. Limits below are the project's own documented ones.
+    id: 'stembuild',
+    title: 'STEMBuild: Robotics & IoT Learning Platform',
+    purpose: 'Education-technology MVP that measures practical STEM skills through hardware tasks, evidence and teacher-scored rubrics, not just quiz completion',
+    image: '/images/projects/stembuild-logo.png',
+    techStack: ['Next.js 16', 'React 19', 'TypeScript', 'PostgreSQL', 'Prisma 7', 'Vercel Blob (private)', 'Vercel AI SDK', 'avr8js', 'PWA', 'Playwright'],
+    problemSolved: 'Robotics and electronics learning is often assessed by quizzes alone, which shows whether a learner can recall a fact but not whether they can wire, program and troubleshoot a working circuit.',
+    systemLogic: 'Lessons are hardware-agnostic: each lesson keeps one learning objective and has separate variants per board (Arduino Uno, Nano, ESP32, micro:bit, Pico, STM32) with their own wiring and code. Learners complete a quiz and a practical task, upload evidence privately and log troubleshooting attempts; a teacher scores the work against a rubric, and progress only advances after that assessment. An AI Lab Coach gives guidance from approved lesson content but never grades. Downloaded lessons work offline and sync on reconnect.',
+    outcome: 'A working software MVP with a public deployment, validated locally on 7 October 2026 (type-check, lint, unit tests, a browser workflow and a production build). All learner activity so far is synthetic DEMO data: it has not been piloted with a school, and lesson firmware has not yet been validated on physical boards.',
+    featured: false,
+    role: 'Product Developer (independent)',
+    status: 'MVP / Active Development',
+    projectType: 'Independent Product',
+    organization: 'Independent',
+    contribution: 'Built and developed by me',
+    architecture: ['Student, teacher and admin web app', 'Hardware-specific lesson variants', 'Quiz + practical task + private evidence', 'Teacher rubric assessment', 'Skill and progress analytics', 'Offline PWA with sync'],
+    highlights: ['Multi-board lessons from one learning objective', 'Teacher-owned rubric assessment', 'Private evidence storage with file-signature checks', 'Offline lesson reading with conflict-safe sync'],
+    githubUrl: 'https://github.com/cath365/STEMBuild-',
+    liveUrl: 'https://stembuild.vercel.app',
+    media: [
+      {
+        src: '/images/projects/stembuild-logo.png',
+        alt: 'STEMBuild logo',
+        caption: 'STEMBuild brand mark. Screenshots of the platform will replace this once added.',
+        type: 'screenshot',
+        fit: 'contain',
+      },
+    ],
+  },
+  {
     id: 'aquawatch-nrw',
     title: 'AI Water Leak Detection R&D (AquaWatch NRW)',
     purpose: 'Water-loss monitoring architecture for DMA-based non-revenue-water analysis and leak prioritisation',
@@ -353,6 +385,19 @@ export const defaultProjects: Project[] = [
     websiteUrl: 'https://robotix-institute-jade.vercel.app/',
   }
 ]
+
+// Projects that have a written case study on /case-studies. Kept small and
+// explicit because some slugs differ from the project id.
+export const caseStudySlugByProjectId: Record<string, string> = {
+  'smart-cooking-oil-dispenser': 'smart-cooking-oil-dispenser',
+  'denuel-dev': 'denuel-dev',
+  'kulima-farm-marketplace': 'kulima-farm-marketplace',
+  'industrial-powder-measuring-system': 'industrial-powder-system',
+  'smart-walking-stick': 'smart-walking-stick',
+  'aquawatch-nrw': 'ai-water-leak-detection',
+  'the-spot-app': 'the-spot-app',
+  constituency226: 'constituency226',
+}
 
 export const legacyProjectIds = new Set([
   'smart-irrigation',

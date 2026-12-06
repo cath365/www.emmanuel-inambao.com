@@ -2,15 +2,18 @@
 
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowLeft, ExternalLink, Github, CheckCircle2, Network, Wrench, Globe } from 'lucide-react'
+import { ArrowLeft, BookOpen, ExternalLink, Github, CheckCircle2, Network, Wrench, Globe } from 'lucide-react'
 import { useProjects } from '@/lib/projects'
 import EngineeringProjectDeepDive from '@/components/projects/EngineeringProjectDeepDive'
 import { engineeringProjectDetails } from '@/lib/project-engineering-details'
+import { caseStudySlugByProjectId } from '@/lib/project-catalog'
+import ArchitectureDiagram from '@/components/projects/ArchitectureDiagram'
 
 export default function ProjectDetailClient({ slug }: { slug: string }) {
   const { projects } = useProjects()
   const project = projects.find(item => item.id === slug)
   const engineeringDetail = engineeringProjectDetails[slug]
+  const caseStudySlug = caseStudySlugByProjectId[slug]
 
   if (!project) {
     return (
@@ -60,6 +63,11 @@ export default function ProjectDetailClient({ slug }: { slug: string }) {
                 <Github className="h-4 w-4" /> Source
               </a>
             )}
+            {caseStudySlug && (
+              <Link href={`/case-studies/${caseStudySlug}`} className="btn-secondary">
+                <BookOpen className="h-4 w-4" /> Case study
+              </Link>
+            )}
           </div>
         </header>
 
@@ -74,6 +82,8 @@ export default function ProjectDetailClient({ slug }: { slug: string }) {
               className={project.media?.[0]?.fit === 'contain' ? 'object-contain' : 'object-cover'}
               sizes="(max-width: 1200px) 100vw, 1200px"
             />
+          ) : project.architecture && project.architecture.length > 0 ? (
+            <ArchitectureDiagram title={project.title} stages={project.architecture} />
           ) : (
             <div className="absolute inset-0 bg-gradient-to-br from-primary-950 via-dark-900 to-dark-950">
               <div className="absolute right-[8%] top-[12%] h-52 w-52 rounded-full border border-primary-400/20" />

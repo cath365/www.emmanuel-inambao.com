@@ -5,6 +5,7 @@ import Image from 'next/image'
 import Link from 'next/link'
 import { ExternalLink, Github, ChevronRight, Globe, Smartphone, FileText, Play } from 'lucide-react'
 import type { Project } from '@/lib/project-catalog'
+import ArchitectureDiagram from '@/components/projects/ArchitectureDiagram'
 
 interface ProjectCardProps {
   project: Project
@@ -35,11 +36,13 @@ export default function ProjectCard({ project, index }: ProjectCardProps) {
                 alt={project.title}
                 fill
                 unoptimized
-                className="object-cover transition-transform duration-500 group-hover:scale-[1.01]"
+                className={`${project.media?.[0]?.fit === 'contain' ? 'object-contain p-6' : 'object-cover'} transition-transform duration-500 group-hover:scale-[1.01]`}
                 sizes="(max-width: 1024px) 100vw, 50vw"
               />
               <div className="absolute inset-0 bg-gradient-to-t from-dark-950/70 via-transparent to-transparent" />
             </>
+          ) : project.architecture && project.architecture.length > 0 ? (
+            <ArchitectureDiagram title={project.title} stages={project.architecture} variant="compact" />
           ) : (
             <div className="absolute inset-0 bg-gradient-to-br from-primary-950 via-dark-900 to-dark-950">
               <div className="absolute -right-10 -top-10 h-56 w-56 rounded-full border border-primary-400/20" />
