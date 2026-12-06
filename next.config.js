@@ -1,3 +1,44 @@
+const PERMISSIONS_POLICY = [
+  'camera=(self)',
+  'microphone=(self)',
+  'geolocation=()',
+  'payment=()',
+  'usb=()',
+  'serial=()',
+  'bluetooth=()',
+  'hid=()',
+  'midi=()',
+  'magnetometer=()',
+  'gyroscope=()',
+  'accelerometer=()',
+  'browsing-topics=()',
+].join(', ')
+
+const ENFORCED_CSP = ["frame-ancestors 'self'", "object-src 'none'", "base-uri 'self'"].join('; ')
+
+// Every external origin the browser talks to, from a review of the source:
+// Web3Forms (contact fallback), Cloudinary (direct uploads), Vercel Blob
+// (uploads), simpleicons (skill icons), YouTube (case-study
+// embeds). Next.js injects inline scripts without nonces, so 'unsafe-inline'
+// is still needed for scripts and styles.
+const REPORT_ONLY_CSP = [
+  "default-src 'self'",
+  // The development server needs eval for hot reloading; production does not.
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'production' ? '' : " 'unsafe-eval'"}`,
+  "style-src 'self' 'unsafe-inline'",
+  "img-src 'self' data: blob: https:",
+  // Admin-added gallery and case-study videos may come from any https host.
+  "media-src 'self' blob: https:",
+  "font-src 'self' data:",
+  "connect-src 'self' https://api.web3forms.com https://api.cloudinary.com https://*.public.blob.vercel-storage.com",
+  "frame-src https://www.youtube-nocookie.com https://www.youtube.com",
+  "frame-ancestors 'self'",
+  "object-src 'none'",
+  "base-uri 'self'",
+  "form-action 'self'",
+  'report-uri /api/csp-report',
+].join('; ')
+
 /** @type {import('next').NextConfig} */
 const nextConfig = {
   reactStrictMode: true,
@@ -45,17 +86,33 @@ const nextConfig = {
             key: 'X-Frame-Options',
             value: 'SAMEORIGIN',
           },
+          // The legacy XSS auditor is removed from modern browsers and could be
+          // abused in old ones; "0" is the current recommendation. CSP replaces it.
           {
             key: 'X-XSS-Protection',
-            value: '1; mode=block',
+            value: '0',
           },
           {
             key: 'Referrer-Policy',
-            value: 'origin-when-cross-origin',
+            value: 'strict-origin-when-cross-origin',
           },
+          // Camera and microphone stay available to this site for recorded
+          // video testimonials; everything else the site never uses is off.
           {
             key: 'Permissions-Policy',
-            value: 'camera=(self), microphone=(self), geolocation=()',
+            value: PERMISSIONS_POLICY,
+          },
+          // Enforced now: directives that cannot break the site.
+          {
+            key: 'Content-Security-Policy',
+            value: ENFORCED_CSP,
+          },
+          // Full policy in report-only mode first: violations are reported to
+          // /api/csp-report (visible in Vercel logs) without blocking anything.
+          // Once the logs are clean, this can become the enforced policy.
+          {
+            key: 'Content-Security-Policy-Report-Only',
+            value: REPORT_ONLY_CSP,
           },
         ],
       },

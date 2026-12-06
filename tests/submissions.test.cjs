@@ -546,8 +546,13 @@ const uploadRequest = (file, type) => {
   return new NextRequest('https://portfolio.example/api/upload', { method: 'POST', body: form })
 }
 
-const pngFile = (name = 'me.png', bytes = 8) =>
-  new File([new Uint8Array(bytes)], name, { type: 'image/png' })
+// A PNG signature followed by padding: enough for the content check.
+const PNG_SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]
+const pngFile = (name = 'me.png', bytes = 8) => {
+  const data = new Uint8Array(Math.max(bytes, PNG_SIGNATURE.length))
+  data.set(PNG_SIGNATURE)
+  return new File([data], name, { type: 'image/png' })
+}
 
 test('profile image upload succeeds using Vercel Blob when Cloudinary is not configured', async () => {
   process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'blob-token'
@@ -607,7 +612,7 @@ test('non-image uploads require Cloudinary instead of silently failing', async (
   const api = load('src/app/api/upload/route.ts', {
     '@/lib/auth-helpers': { isAuthenticated: async () => true },
   })
-  const pdf = new File([new Uint8Array(8)], 'cv.pdf', { type: 'application/pdf' })
+  const pdf = new File(['%PDF-1.7\n'], 'cv.pdf', { type: 'application/pdf' })
 
   const response = await api.POST(uploadRequest(pdf, 'cv'))
   const result = await response.json()
@@ -1213,4 +1218,73 @@ test('case-study admin API requires login', async () => {
   })
   assert.equal((await api.GET()).status, 401)
   assert.equal((await api.POST(request('case-studies', { action: 'delete', slug: 'a' }))).status, 401)
+})
+
+// ---- Upload content checks ----
+
+test('file signatures are recognised and mismatches are refused', async () => {
+  const { checkFileSignature, detectFamily } = load('src/lib/file-signature.ts')
+  const file = (bytes, name, type) => new File([bytes], name, { type })
+  assert.equal(detectFamily(new Uint8Array([0xff, 0xd8, 0xff, 0xe0])).format, 'jpeg')
+  assert.equal(detectFamily(new TextEncoder().encode('RIFF\0\0\0\0WEBPVP8 ')).format, 'webp')
+  assert.equal(detectFamily(new TextEncoder().encode('\0\0\0\x18ftypmp42')).family, 'video')
+  assert.equal((await checkFileSignature(file(new Uint8Array([0xff, 0xd8, 0xff, 0xe0]), 'a.jpg', 'image/jpeg'))).ok, true)
+  // An HTML page renamed to .jpg is refused.
+  const disguised = await checkFileSignature(file('<html><script>alert(1)</script>', 'photo.jpg', 'image/jpeg'))
+  assert.equal(disguised.ok, false)
+  // A PDF labelled as a video is refused.
+  assert.equal((await checkFileSignature(file('%PDF-1.7', 'clip.mp4', 'video/mp4'))).ok, false)
+  // Plain text types have no signature and are left to the route's allow-list.
+  assert.equal((await checkFileSignature(file('a,b\n1,2', 'data.csv', 'text/csv'))).ok, true)
+  // WebM recorded as audio is accepted.
+  assert.equal((await checkFileSignature(file(new Uint8Array([0x1a, 0x45, 0xdf, 0xa3]), 'a.webm', 'audio/webm'))).ok, true)
+})
+
+test('SVG uploads are accepted only without scripts or event handlers', async () => {
+  const { checkFileSignature } = load('src/lib/file-signature.ts')
+  const svg = (text) => new File([text], 'logo.svg', { type: 'image/svg+xml' })
+  assert.equal((await checkFileSignature(svg('<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>'))).ok, true)
+  assert.equal((await checkFileSignature(svg('<svg><script>alert(1)</script></svg>'))).ok, false)
+  assert.equal((await checkFileSignature(svg('<svg onload="alert(1)"></svg>'))).ok, false)
+  assert.equal((await checkFileSignature(svg('<svg><a href="javascript:alert(1)">x</a></svg>'))).ok, false)
+})
+
+test('the admin upload route refuses a file whose content does not match its type', async () => {
+  process.env.PUBLIC_BLOB_READ_WRITE_TOKEN = 'blob-token'
+  let stored = false
+  const api = load('src/app/api/upload/route.ts', {
+    '@/lib/auth-helpers': { isAuthenticated: async () => true },
+    '@vercel/blob': {
+      put: async () => { stored = true; return { url: 'https://x.public.blob.vercel-storage.com/a', pathname: 'a' } },
+      list: async () => ({ blobs: [], cursor: undefined, hasMore: false }),
+      get: async () => null, del: async () => {}, head: async () => null,
+      BlobPreconditionFailedError: class extends Error {},
+    },
+  })
+  const fake = new File(['<html>not an image</html>'], 'me.png', { type: 'image/png' })
+  const response = await api.POST(uploadRequest(fake, 'profile'))
+  assert.equal(response.status, 400)
+  assert.match((await response.json()).error, /does not match/)
+  assert.equal(stored, false)
+})
+
+test('CSP report endpoint accepts both report formats and never fails', async () => {
+  const logged = []
+  const previousWarn = console.warn
+  console.warn = (...args) => logged.push(args.join(' '))
+  try {
+    const api = load('src/app/api/csp-report/route.ts', { '@/lib/rate-limit': allowed })
+    const post = (body) =>
+      api.POST(new NextRequest('https://portfolio.example/api/csp-report', { method: 'POST', body }))
+    const legacy = await post(JSON.stringify({ 'csp-report': { 'violated-directive': 'img-src', 'blocked-uri': 'https://evil.example/x.png', 'document-uri': 'https://portfolio.example/' } }))
+    assert.equal(legacy.status, 204)
+    const modern = await post(JSON.stringify([{ body: { effectiveDirective: 'script-src', blockedURL: 'inline', documentURL: 'https://portfolio.example/hire' } }]))
+    assert.equal(modern.status, 204)
+    assert.equal((await post('not json')).status, 204)
+    assert.equal(logged.length, 2)
+    assert.match(logged[0], /img-src/)
+    assert.match(logged[1], /script-src/)
+  } finally {
+    console.warn = previousWarn
+  }
 })

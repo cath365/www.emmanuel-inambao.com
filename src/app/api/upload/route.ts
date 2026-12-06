@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server'
 import { v2 as cloudinary } from 'cloudinary'
 import { publicBlobToken } from '@/lib/blob-json'
 import { isPdfFile, storeImageInBlob, storePdfInBlob } from '@/lib/blob-upload'
+import { checkFileSignature } from '@/lib/file-signature'
 import { diagnoseStorage } from '@/lib/blob-diagnostics'
 
 function configureCloudinary(): boolean {
@@ -128,6 +129,12 @@ export async function POST(request: NextRequest) {
     // Check file size (basic check before processing)
     if (file.size === 0) {
       return NextResponse.json({ error: 'File is empty' }, { status: 400 })
+    }
+
+    // The declared type comes from the file name, so check the bytes too.
+    const signature = await checkFileSignature(file)
+    if (!signature.ok) {
+      return NextResponse.json({ error: signature.error }, { status: 400 })
     }
 
     // Validate file type based on upload type
