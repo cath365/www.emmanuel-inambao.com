@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { v2 as cloudinary } from 'cloudinary'
+import { cloudinary } from '@/lib/cloudinary-client'
 import { cloudinaryConfig } from '@/lib/cloudinary-config'
 import { rateLimit, getClientIP } from '@/lib/rate-limit'
 

@@ -1,5 +1,5 @@
 import 'server-only'
-import { v2 as cloudinary } from 'cloudinary'
+import { cloudinary } from '@/lib/cloudinary-client'
 
 export function cloudinaryConfig() {
   let cloudName = process.env.CLOUDINARY_CLOUD_NAME?.trim()

@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { v2 as cloudinary } from 'cloudinary'
+import { cloudinary } from '@/lib/cloudinary-client'
 import { cloudinaryConfig } from '@/lib/cloudinary-config'
 import { isAuthenticated } from '@/lib/auth-helpers'
 import { uploadDestination } from '@/lib/upload-destination'

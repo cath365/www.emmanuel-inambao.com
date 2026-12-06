@@ -1315,3 +1315,32 @@ test('project media: cover matches the cover image and videos go to the gallery'
   assert.equal(split.cover, undefined)
   assert.deepEqual(split.gallery, [])
 })
+
+test('a mistyped CLOUDINARY_URL is repaired or ignored instead of breaking the build', () => {
+  const { normalizeCloudinaryUrl } = load('src/lib/cloudinary-client.ts', { cloudinary: { v2: {} } })
+  const good = 'cloudinary://123456789012345:AbC_dEf123@wozgqemw'
+  assert.equal(normalizeCloudinaryUrl(good), good)
+  assert.equal(normalizeCloudinaryUrl('CLOUDINARY_URL=' + good), good)
+  assert.equal(normalizeCloudinaryUrl('  "' + good + '"  '), good)
+  assert.equal(normalizeCloudinaryUrl('cloudinary://<your_api_key>:<your_api_secret>@wozgqemw'), undefined)
+  assert.equal(normalizeCloudinaryUrl('https://api.cloudinary.com'), undefined)
+  assert.equal(normalizeCloudinaryUrl('cloudinary://@wozgqemw'), undefined)
+  assert.equal(normalizeCloudinaryUrl(''), undefined)
+})
+
+test('loading the Cloudinary client with a bad CLOUDINARY_URL removes it before the SDK sees it', () => {
+  const previous = process.env.CLOUDINARY_URL
+  const previousWarn = console.warn
+  console.warn = () => {}
+  let seenBySdk = 'unset'
+  try {
+    process.env.CLOUDINARY_URL = 'CLOUDINARY_URL=cloudinary://<your_api_key>:<your_api_secret>@wozgqemw'
+    const sdk = { get v2() { seenBySdk = process.env.CLOUDINARY_URL; return {} } }
+    load('src/lib/cloudinary-client.ts', { cloudinary: sdk })
+    assert.equal(seenBySdk, undefined)
+  } finally {
+    if (previous === undefined) delete process.env.CLOUDINARY_URL
+    else process.env.CLOUDINARY_URL = previous
+    console.warn = previousWarn
+  }
+})

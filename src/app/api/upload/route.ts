@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
-import { v2 as cloudinary } from 'cloudinary'
+import { cloudinary } from '@/lib/cloudinary-client'
 import { publicBlobToken } from '@/lib/blob-json'
 import { isPdfFile, storeImageInBlob, storePdfInBlob } from '@/lib/blob-upload'
 import { checkFileSignature } from '@/lib/file-signature'
