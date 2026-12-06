@@ -10,7 +10,9 @@
 //      *.vercel.app URL. This is the safety net: canonical tags, og:url,
 //      JSON-LD and the sitemap must never point at a host that does not
 //      resolve, because that suppresses indexing.
-//   3. The intended custom domain, for local development.
+//   3. The live production URL, for local development and CI. This was the
+//      custom domain emmanuelinambao.com, which does not resolve (checked
+//      2026-12-06); change it here once a custom domain is connected.
 //
 // Only import this from server code (metadata, sitemap, robots, JSON-LD,
 // route handlers) so non-public Vercel variables are available.
@@ -30,7 +32,7 @@ function resolveSiteUrl(): string {
     return host.startsWith('http') ? host : `https://${host}`
   }
 
-  return 'https://emmanuelinambao.com'
+  return 'https://emmanuel-inambao-eight.vercel.app'
 }
 
 export const SITE_URL = resolveSiteUrl()

@@ -51,7 +51,9 @@ const defaultProfile: Profile = {
     twitter: '',
     tiktok: 'https://www.tiktok.com/@denuel29',
     youtube: 'https://www.youtube.com/@InamTechOfficial',
-    website: 'https://emmanuelinambao.com',
+    // Was https://emmanuelinambao.com, which does not resolve. Set it in admin
+    // once a custom domain is live.
+    website: '',
   },
 }
 

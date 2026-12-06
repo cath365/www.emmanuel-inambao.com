@@ -5,6 +5,7 @@ import { ArrowLeft, Calendar, Clock, Tag } from 'lucide-react'
 
 import { blogPosts } from '@/lib/blog-posts'
 import { SITE_URL } from '@/lib/site'
+import { PERSON_ID, jsonLd, pageMetadata } from '@/lib/seo'
 
 type Params = Promise<{ slug: string }>
 
@@ -16,21 +17,14 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
     return { title: 'Blog Post Not Found' }
   }
 
-  return {
-    // The root layout already appends "| Emmanuel Inambao"; adding it here too
-    // produced duplicated titles.
+  return pageMetadata({
     title: post.title,
-    description: post.content[0],
-    alternates: { canonical: `/blog/${slug}` },
-    openGraph: {
-      type: 'article',
-      title: post.title,
-      description: post.content[0],
-      publishedTime: post.publishedAt,
-      authors: ['Emmanuel Inambao'],
-      tags: post.tags,
-    },
-  }
+    description: post.excerpt || post.content[0],
+    path: `/blog/${slug}`,
+    type: 'article',
+    publishedTime: post.publishedAt,
+    tags: post.tags,
+  })
 }
 
 export function generateStaticParams() {
@@ -54,8 +48,8 @@ export default async function BlogPostPage({ params }: { params: Params }) {
     dateModified: post.publishedAt,
     articleSection: post.category,
     keywords: post.tags.join(', '),
-    author: { '@type': 'Person', name: 'Emmanuel Inambao', url: SITE_URL },
-    publisher: { '@type': 'Person', name: 'Emmanuel Inambao', url: SITE_URL },
+    author: { '@id': PERSON_ID },
+    publisher: { '@id': PERSON_ID },
     mainEntityOfPage: { '@type': 'WebPage', '@id': `${SITE_URL}/blog/${slug}` },
     url: `${SITE_URL}/blog/${slug}`,
   }
@@ -64,7 +58,7 @@ export default async function BlogPostPage({ params }: { params: Params }) {
     <main className="min-h-screen bg-dark-950 pb-16 pt-24 light:bg-slate-50">
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(articleSchema) }}
+        dangerouslySetInnerHTML={jsonLd(articleSchema)}
       />
       <article className="section-container max-w-3xl">
         {/* Back link */}

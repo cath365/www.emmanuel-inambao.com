@@ -3,14 +3,16 @@ import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import CaseStudyList from './CaseStudyList'
 import { getAllCaseStudies } from '@/lib/case-study-runtime'
+import { pageMetadata } from '@/lib/seo'
 
 export const dynamic = 'force-dynamic'
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Engineering Case Studies',
-  description: 'Evidence-based case studies covering embedded systems, IoT, robotics and platform engineering by Emmanuel Inambao.',
-  alternates: { canonical: '/case-studies' },
-}
+  description:
+    'Evidence-based engineering case studies by Emmanuel Inambao: problem, architecture, hardware, software, testing and real deployment status for robotics, IoT and software systems.',
+  path: '/case-studies',
+})
 
 export default async function CaseStudiesPage() {
   const studies = await getAllCaseStudies()

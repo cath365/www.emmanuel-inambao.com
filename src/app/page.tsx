@@ -17,6 +17,16 @@ import HowIWork from '@/components/sections/HowIWork'
 import FAQ from '@/components/sections/FAQ'
 import OpenSource from '@/components/sections/OpenSource'
 import SectionViewTracker from '@/components/ui/SectionViewTracker'
+import { pageMetadata } from '@/lib/seo'
+
+export const metadata = pageMetadata({
+  title: 'Emmanuel Inambao | Robotics & IoT Engineer · Full-Stack Systems Developer',
+  absoluteTitle: true,
+  description:
+    'Zambian Robotics & IoT Engineer and Full-Stack Systems Developer engineering intelligent systems for real-world problems: embedded systems, robotics, AI and software.',
+  path: '/',
+  type: 'profile',
+})
 
 export default function Home() {
   return (

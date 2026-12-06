@@ -1,37 +1,51 @@
-// JSON-LD Schema markup for better SEO
-// Import and use in layout.tsx
+// JSON-LD structured data (schema.org). Only facts stated elsewhere on the site
+// are included: no ratings, awards, client counts or credentials.
 import { SITE_URL } from '@/lib/site'
+import { PERSON_ID, PERSON_NAME, WEBSITE_ID, absoluteUrl } from '@/lib/seo'
+import type { CaseStudy } from '@/lib/case-studies'
+import { MATURITY_LABELS, resolveMaturity } from '@/lib/case-studies'
+import type { Project } from '@/lib/project-catalog'
 
-export function generatePersonSchema() {
+const SAME_AS = [
+  'https://github.com/cath365',
+  'https://www.linkedin.com/in/emmanuelinambaob',
+  'https://www.tiktok.com/@denuel29',
+  'https://www.youtube.com/@InamTechOfficial',
+]
+
+const personRef = { '@id': PERSON_ID }
+
+export function generatePersonSchema(options: { image?: string } = {}) {
   return {
     '@context': 'https://schema.org',
     '@type': 'Person',
-    name: 'Emmanuel Inambao',
-    alternateName: 'Emmanuel Inambao',
-    description: 'Robotics & IoT Engineer, Full-Stack Systems Developer and Technical Project Manager based in Lusaka, Zambia',
+    '@id': PERSON_ID,
+    name: PERSON_NAME,
+    description:
+      'Robotics & IoT Engineer, Full-Stack Systems Developer and Technical Project Manager based in Lusaka, Zambia',
     jobTitle: 'Robotics & IoT Engineer | Full-Stack Systems Developer | Technical Project Manager',
     url: SITE_URL,
-    email: 'denuelinambao@gmail.com',
-    telephone: '+260973914432',
+    ...(options.image ? { image: options.image } : {}),
+    // Email only: a phone number in machine-readable markup is harvested by
+    // scrapers. The number is still shown to people on the contact pages.
+    email: 'mailto:denuelinambao@gmail.com',
+    nationality: { '@type': 'Country', name: 'Zambia' },
     address: {
       '@type': 'PostalAddress',
       addressLocality: 'Lusaka',
-      addressCountry: 'Zambia',
+      addressCountry: 'ZM',
     },
     // Tells search engines these profiles belong to the same person.
-    sameAs: [
-      'https://github.com/cath365',
-      'https://www.linkedin.com/in/emmanuelinambaob',
-      'https://www.tiktok.com/@denuel29',
-      'https://www.youtube.com/@InamTechOfficial',
-    ],
+    sameAs: SAME_AS,
     knowsAbout: [
+      'Robotics',
       'Embedded Systems',
       'Internet of Things (IoT)',
-      'Robotics',
-      'Arduino',
+      'Artificial Intelligence',
       'ESP32',
+      'Arduino',
       'Full-Stack Development',
+      'Mobile Application Development',
       'Technical Project Management',
       'Project-Based STEM Programmes',
       'Industrial Automation',
@@ -43,13 +57,14 @@ export function generateWebsiteSchema() {
   return {
     '@context': 'https://schema.org',
     '@type': 'WebSite',
-    name: 'Emmanuel Inambao Portfolio',
+    '@id': WEBSITE_ID,
+    name: 'Emmanuel Inambao Engineering Portfolio',
     url: SITE_URL,
-    description: 'Professional portfolio of Emmanuel Inambao - Robotics & IoT Engineer, Full-Stack Systems Developer and Technical Project Manager',
-    author: {
-      '@type': 'Person',
-      name: 'Emmanuel Inambao',
-    },
+    inLanguage: 'en',
+    description:
+      'Engineering portfolio of Emmanuel Inambao — robotics, IoT, embedded systems, AI and full-stack software.',
+    author: personRef,
+    publisher: personRef,
   }
 }
 
@@ -57,24 +72,76 @@ export function generateProfessionalServiceSchema() {
   return {
     '@context': 'https://schema.org',
     '@type': 'ProfessionalService',
-    name: 'Emmanuel Inambao Engineering Services',
-    description: 'Robotics, embedded systems, IoT, full-stack software and technical project delivery services',
-    provider: {
-      '@type': 'Person',
-      name: 'Emmanuel Inambao',
+    '@id': `${SITE_URL}/#service`,
+    name: 'Emmanuel Inambao — Engineering & Systems Development',
+    description:
+      'Robotics, embedded systems, IoT, full-stack software and technical project delivery, from Lusaka, Zambia, for local and remote international engagements.',
+    url: absoluteUrl('/hire'),
+    founder: personRef,
+    provider: personRef,
+    address: {
+      '@type': 'PostalAddress',
+      addressLocality: 'Lusaka',
+      addressCountry: 'ZM',
     },
-    areaServed: {
-      '@type': 'Country',
-      name: 'Zambia',
-    },
-    serviceType: [
+    // Matches the /hire page, which offers remote and contract work worldwide.
+    areaServed: [{ '@type': 'Country', name: 'Zambia' }, 'Worldwide'],
+    knowsAbout: [
       'Embedded Systems Development',
       'IoT Solutions',
+      'Robotics',
       'Industrial Automation',
       'Web Application Development',
+      'Mobile Application Development',
       'Technical Project Management',
       'STEM Project Planning',
-      'Technical Consulting',
     ],
+  }
+}
+
+/** A portfolio project as a CreativeWork, with its real status. */
+export function generateProjectSchema(project: Project) {
+  const url = absoluteUrl('/projects/' + project.id)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'CreativeWork',
+    '@id': url + '#work',
+    name: project.title,
+    description: project.purpose,
+    url,
+    creator: personRef,
+    ...(project.status ? { creativeWorkStatus: project.status } : {}),
+    ...(project.techStack?.length ? { keywords: project.techStack.join(', ') } : {}),
+    ...(project.image && /^https?:\/\//.test(project.image)
+      ? { image: project.image }
+      : project.image
+        ? { image: absoluteUrl(project.image.startsWith('/') ? project.image : '/' + project.image) }
+        : {}),
+    ...(project.githubUrl ? { codeRepository: project.githubUrl } : {}),
+  }
+}
+
+/** A case study as a TechArticle about the project it documents. */
+export function generateCaseStudySchema(study: CaseStudy) {
+  const url = absoluteUrl('/case-studies/' + study.slug)
+  const maturity = resolveMaturity(study)
+  return {
+    '@context': 'https://schema.org',
+    '@type': 'TechArticle',
+    '@id': url + '#article',
+    headline: study.title,
+    alternativeHeadline: study.subtitle,
+    description: study.overview,
+    url,
+    mainEntityOfPage: url,
+    inLanguage: 'en',
+    author: personRef,
+    publisher: personRef,
+    ...(study.technologies?.length ? { keywords: study.technologies.join(', ') } : {}),
+    about: {
+      '@type': 'CreativeWork',
+      name: study.title,
+      creativeWorkStatus: maturity ? `${MATURITY_LABELS[maturity]} (${study.status})` : study.status,
+    },
   }
 }

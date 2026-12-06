@@ -1,12 +1,15 @@
 import type { Metadata } from 'next'
+import { pageMetadata } from '@/lib/seo'
 import Link from 'next/link'
 import { ArrowLeft } from 'lucide-react'
 import ProjectsDirectory from './ProjectsDirectory'
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Engineering Projects',
-  description: 'Explore Emmanuel Inambao’s embedded systems, IoT, robotics and full-stack engineering projects with architecture and implementation details.',
-}
+  description:
+    'Robotics, IoT, embedded systems, AI and full-stack projects by Emmanuel Inambao, each labelled with its real status: concept, prototype, pilot or deployed.',
+  path: '/projects',
+})
 
 export default function ProjectsPage() {
   return (

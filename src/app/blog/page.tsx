@@ -1,19 +1,14 @@
 import { Metadata } from 'next'
+import { pageMetadata } from '@/lib/seo'
 import BlogList from './BlogList'
 import { blogPosts as blogPostsSource } from '@/lib/blog-posts'
 
-export const metadata: Metadata = {
-  // The root layout template appends "| Emmanuel Inambao"; including it here
-  // produced "Blog | Emmanuel Inambao | Emmanuel Inambao".
-  title: 'Blog',
+export const metadata: Metadata = pageMetadata({
+  title: 'Engineering Blog',
   description:
-    'Technical articles, tutorials, and insights on embedded systems, IoT, robotics, and engineering solutions by Emmanuel Inambao.',
-  openGraph: {
-    title: 'Blog | Emmanuel Inambao',
-    description:
-      'Technical articles, tutorials, and insights on embedded systems, IoT, robotics, and engineering.',
-  },
-}
+    'Technical articles and engineering notes on embedded systems, IoT, robotics and software by Emmanuel Inambao.',
+  path: '/blog',
+})
 
 // Titles, excerpts, dates and reading times come from the single source in
 // src/lib/blog-posts.ts so the list view can never drift from the post pages.

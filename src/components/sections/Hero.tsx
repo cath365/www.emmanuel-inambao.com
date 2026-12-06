@@ -67,7 +67,7 @@ export default function Hero() {
                 {profile.image ? (
                   <Image
                     src={profile.image}
-                    alt={profile.name}
+                    alt={`Photo of ${profile.name}`}
                     width={160}
                     height={160}
                     sizes="(max-width: 640px) 96px, (max-width: 768px) 112px, 128px"

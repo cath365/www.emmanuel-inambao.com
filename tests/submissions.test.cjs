@@ -453,10 +453,11 @@ test('canonical site URL normalizes a Vercel host that already has a scheme', ()
   )
 })
 
-test('canonical site URL ignores blank values and uses the intended domain', () => {
+test('canonical site URL ignores blank values and falls back to the live production URL', () => {
+  // emmanuelinambao.com does not resolve, so it must never be the fallback.
   assert.equal(
     loadSiteUrl({ NEXT_PUBLIC_SITE_URL: '   ', VERCEL_PROJECT_PRODUCTION_URL: '' }),
-    'https://emmanuelinambao.com'
+    'https://emmanuel-inambao-eight.vercel.app'
   )
 })
 

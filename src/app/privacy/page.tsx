@@ -1,12 +1,13 @@
 import type { Metadata } from 'next'
+import { pageMetadata } from '@/lib/seo'
 import Link from 'next/link'
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: 'Privacy Policy',
   description:
     'Privacy Policy for the Emmanuel Inambao engineering portfolio — what data is collected, how it is stored, and your rights.',
-  alternates: { canonical: '/privacy' },
-}
+  path: '/privacy',
+})
 
 const LAST_UPDATED = '3 December 2026'
 
