@@ -4,6 +4,7 @@ import { motion } from 'framer-motion'
 import { ArrowRight, BookOpen, Download, FileText, MapPin, MessageSquare } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
+import { useState } from 'react'
 import { useProfile } from '@/lib/profile'
 import { useProjects } from '@/lib/projects'
 import AudioIntroduction from '@/components/ui/AudioIntroduction'
@@ -25,6 +26,8 @@ export default function Hero() {
   }
 
   const hasCover = Boolean(profile.coverImage)
+  // Width / height of the uploaded banner, so its box matches the image and nothing is cropped.
+  const [coverRatio, setCoverRatio] = useState(3.5)
   const initials = profile.name
     .split(/\s+/)
     .filter(Boolean)
@@ -44,9 +47,13 @@ export default function Hero() {
           {/* LinkedIn-style cover, only when one has been uploaded: an empty banner pushed the
               introduction and buttons below the first screen. */}
           {hasCover && (
-          <div className="relative aspect-[7/2] w-full overflow-hidden bg-[#DCE4E9] dark:bg-dark-800 md:aspect-auto md:h-[220px]">
-            {/* Shorter on desktop so the introduction and buttons stay on the first screen. The banner
-                is shown whole (contain) because covers carry text at their edges; a blurred copy fills the sides. */}
+          <div
+            className="relative max-h-[min(260px,27vh)] w-full overflow-hidden bg-[#DCE4E9] dark:bg-dark-800"
+            style={{ aspectRatio: coverRatio }}
+          >
+            {/* The box takes the banner's own shape, so it is never cropped. On wide screens the height
+                is capped so the buttons stay on the first screen; the banner is then shown whole (contain)
+                and a blurred copy fills the sides. */}
             {profile.coverImage ? (
               <>
                 <Image
@@ -61,6 +68,10 @@ export default function Hero() {
                   src={profile.coverImage}
                   alt="Emmanuel Inambao portfolio cover"
                   fill
+                  onLoad={(event) => {
+                    const image = event.currentTarget
+                    if (image.naturalWidth && image.naturalHeight) setCoverRatio(image.naturalWidth / image.naturalHeight)
+                  }}
                   className="object-contain object-center"
                   sizes="(max-width: 1200px) 100vw, 1180px"
                   priority
@@ -79,15 +90,16 @@ export default function Hero() {
           </div>
           )}
 
-          <div className={`relative px-5 pb-6 sm:px-7 sm:pb-7 md:px-9 ${hasCover ? 'pt-16 sm:pt-20' : 'pt-6 sm:pt-8'}`}>
-            {/* With a cover the photo overlaps it, like a LinkedIn profile; without one it sits inline. */}
+          <div className="relative px-5 pb-6 pt-5 sm:px-7 sm:pb-7 sm:pt-6 md:px-9">
+            {/* The photo sits below the banner, never on top of it, so the banner's logo and text stay visible. */}
+            <div className="flex items-center gap-4 sm:gap-5">
             <motion.div
               initial={{ opacity: 0, scale: 0.9 }}
               animate={{ opacity: 1, scale: 1 }}
               transition={{ duration: 0.45 }}
-              className={hasCover ? 'absolute left-5 -top-12 sm:left-7 sm:-top-14 md:left-9 md:-top-16' : 'mb-4'}
+              className="shrink-0"
             >
-              <div className={`overflow-hidden rounded-full border-4 border-[#FCFBF7] bg-[#E9E6DF] shadow-lg dark:border-dark-900 dark:bg-dark-800 ${hasCover ? 'h-24 w-24 sm:h-28 sm:w-28 md:h-32 md:w-32' : 'h-16 w-16 sm:h-20 sm:w-20'}`}>
+              <div className="h-16 w-16 overflow-hidden rounded-full border-4 border-[#FCFBF7] bg-[#E9E6DF] shadow-lg dark:border-dark-900 dark:bg-dark-800 sm:h-20 sm:w-20 md:h-24 md:w-24">
                 {profile.image ? (
                   <Image
                     src={profile.image}
@@ -110,7 +122,7 @@ export default function Hero() {
             </motion.div>
 
             {/* Identity: who he is and where. */}
-            <motion.div initial="hidden" animate="visible" variants={itemVariants}>
+            <motion.div initial="hidden" animate="visible" variants={itemVariants} className="min-w-0">
               <p translate="no" className="notranslate text-xl font-semibold text-[#10243E] dark:text-white sm:text-2xl">
                 {profile.name}
               </p>
@@ -128,6 +140,7 @@ export default function Hero() {
                 </span>
               </div>
             </motion.div>
+            </div>
 
             {/* Value proposition. */}
             <motion.div initial="hidden" animate="visible" variants={itemVariants} className="mt-7">
