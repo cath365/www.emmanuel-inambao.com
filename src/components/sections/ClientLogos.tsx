@@ -35,6 +35,15 @@ const workContexts = [
 
 
 
+/** Short text for the logo tile when no logo is uploaded: "LICS" stays, "BongoHive" becomes "BH". */
+function badgeText(name: string) {
+  const trimmed = name.trim()
+  if (trimmed.length <= 5) return trimmed
+  const capitals = trimmed.match(/[A-Z]/g)
+  if (capitals && capitals.length >= 2) return capitals.slice(0, 4).join('')
+  return trimmed.split(/\s+/).map(word => word[0]).join('').slice(0, 4).toUpperCase()
+}
+
 export default function ClientLogos() {
   const ref = useRef(null)
   const isInView = useInView(ref, { once: true, margin: '-100px' })
@@ -108,9 +117,29 @@ export default function ClientLogos() {
                 className="group rounded-sm border border-[#DDD7CC] bg-white/75 p-4 transition hover:border-[#AAB6C2] dark:border-dark-800 dark:bg-dark-950/35 dark:hover:border-primary-500/35"
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="font-semibold text-[#10243E] dark:text-white">{program.shortName || program.institution}</p>
-                    <p className="mt-1 text-sm leading-5 text-[#667384] dark:text-dark-400">{program.institution}</p>
+                  <div className="flex min-w-0 items-center gap-3">
+                    {/* The institution's logo on a white tile, so coloured and dark logos both read clearly. */}
+                    <div className="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-md border border-[#E4DFD5] bg-white p-1.5 dark:border-dark-700">
+                      {program.image ? (
+                        // eslint-disable-next-line @next/next/no-img-element
+                        <img
+                          src={program.image}
+                          alt={program.institution + ' logo'}
+                          loading="lazy"
+                          className="max-h-full max-w-full object-contain"
+                        />
+                      ) : (
+                        <span className="text-center text-xs font-bold tracking-wide text-[#10243E]" aria-hidden="true">
+                          {badgeText(program.shortName || program.institution)}
+                        </span>
+                      )}
+                    </div>
+                    <div className="min-w-0">
+                      <p className="font-semibold text-[#10243E] dark:text-white">{program.shortName || program.institution}</p>
+                      {program.shortName && program.shortName !== program.institution && (
+                        <p className="mt-0.5 text-sm leading-5 text-[#667384] dark:text-dark-400">{program.institution}</p>
+                      )}
+                    </div>
                   </div>
                   <ExternalLink className="h-4 w-4 shrink-0 text-[#8A918F] transition group-hover:text-[#526E8A] dark:text-dark-500 dark:group-hover:text-primary-400" />
                 </div>

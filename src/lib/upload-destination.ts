@@ -41,7 +41,10 @@ export function uploadDestination(type: string, fileName: string, projectId?: st
     publicId = `research-${Date.now()}-${fileName.replace(/\.pdf$/i, '').replace(/[^a-zA-Z0-9-]/g, '_').slice(0, 60)}.pdf`
   } else if (type === 'service') {
     folder = 'portfolio/services'
-    publicId = `service-${Date.now()}`
+    publicId = `service-${Date.now()}`  } else if (type === 'logo') {
+    // Logos of institutions and partners; the id names whose logo it is.
+    folder = 'portfolio/logos'
+    publicId = `logo-${(projectId || 'institution').replace(/[^a-zA-Z0-9_-]/g, '_')}-${Date.now()}`
   }
 
   return { folder, publicId }
