@@ -36,7 +36,7 @@ const iconMap = {
 
 const toolPlatforms = [
   { name: 'Arduino IDE', iconUrl: 'https://cdn.simpleicons.org/arduino/00878F' },
-  { name: 'VS Code', iconUrl: 'https://cdn.simpleicons.org/visualstudiocode/007ACC' },
+  { name: 'VS Code', iconUrl: 'https://cdn.jsdelivr.net/gh/devicons/devicon@latest/icons/vscode/vscode-original.svg' },
   { name: 'Git', iconUrl: 'https://cdn.simpleicons.org/git/F05032' },
   { name: 'Postman', iconUrl: 'https://cdn.simpleicons.org/postman/FF6C37' },
   { name: 'Figma', iconUrl: 'https://cdn.simpleicons.org/figma/F24E1E' },
@@ -188,7 +188,7 @@ export default function Skills() {
               View Interactive 3D Skill Globe
             </button>
           ) : (
-            <SkillGlobe />
+            <SkillGlobe categories={skillCategories} />
           )}
         </motion.div>
 

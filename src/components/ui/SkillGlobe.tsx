@@ -1,205 +1,174 @@
 'use client'
 
-import { useRef, useMemo } from 'react'
+import { Component, ReactNode, Suspense, useEffect, useMemo, useRef, useState } from 'react'
 import { Canvas, useFrame } from '@react-three/fiber'
 import { Text, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
+import type { SkillCategory } from '@/lib/skills'
 
-const skills = [
-  // Programming
-  'Python', 'JavaScript', 'TypeScript', 'C++', 'Rust',
-  // IoT & Hardware
-  'Arduino', 'Raspberry Pi', 'ESP32', 'STM32', 'FPGA',
-  // Frameworks
-  'React', 'Next.js', 'Node.js', 'TensorFlow', 'PyTorch',
-  // Cloud & DevOps
-  'AWS', 'Docker', 'Kubernetes', 'Git', 'CI/CD',
-  // Robotics
-  'ROS', 'OpenCV', 'MQTT', 'LoRaWAN', 'Zigbee',
-  // Databases
-  'PostgreSQL', 'MongoDB', 'Redis', 'InfluxDB',
-  // Design
-  'PCB Design', 'CAD', 'Fusion 360', '3D Printing',
-]
+// Shipped with the site (public/fonts). The globe used to point at a font file
+// that did not exist, which stopped the whole 3D scene from rendering.
+const FONT_URL = '/fonts/noto-sans-regular.ttf'
 
-function SkillText({ skill, index, total }: { skill: string; index: number; total: number }) {
+// One colour per skill category, in the order the categories appear in admin.
+const PALETTE = ['#60A5FA', '#34D399', '#F472B6', '#FBBF24', '#A78BFA', '#F87171', '#2DD4BF', '#FB923C']
+
+interface GlobeSkill {
+  name: string
+  color: string
+}
+
+/** Fibonacci-sphere position for item `index` of `total`, so labels are spread evenly. */
+function spherePoint(index: number, total: number, radius: number) {
+  const phi = Math.acos(-1 + (2 * index + 1) / total)
+  const theta = Math.sqrt(total * Math.PI) * phi
+  return new THREE.Vector3(
+    radius * Math.cos(theta) * Math.sin(phi),
+    radius * Math.sin(theta) * Math.sin(phi),
+    radius * Math.cos(phi)
+  )
+}
+
+function SkillLabel({ skill, position, fontSize }: { skill: GlobeSkill; position: THREE.Vector3; fontSize: number }) {
   const ref = useRef<THREE.Group>(null)
-  
-  // Fibonacci sphere distribution for even spacing
-  const position = useMemo(() => {
-    const phi = Math.acos(-1 + (2 * index) / total)
-    const theta = Math.sqrt(total * Math.PI) * phi
-    const radius = 3.5
-    
-    return new THREE.Vector3(
-      radius * Math.cos(theta) * Math.sin(phi),
-      radius * Math.sin(theta) * Math.sin(phi),
-      radius * Math.cos(phi)
-    )
-  }, [index, total])
 
   useFrame((state) => {
-    if (ref.current) {
-      ref.current.lookAt(state.camera.position)
-    }
+    ref.current?.lookAt(state.camera.position)
   })
-
-  // Color based on skill category
-  const getColor = (skill: string) => {
-    const programming = ['Python', 'JavaScript', 'TypeScript', 'C++', 'Rust']
-    const hardware = ['Arduino', 'Raspberry Pi', 'ESP32', 'STM32', 'FPGA']
-    const frameworks = ['React', 'Next.js', 'Node.js', 'TensorFlow', 'PyTorch']
-    const cloud = ['AWS', 'Docker', 'Kubernetes', 'Git', 'CI/CD']
-    
-    if (programming.includes(skill)) return '#60A5FA' // Blue
-    if (hardware.includes(skill)) return '#34D399' // Green
-    if (frameworks.includes(skill)) return '#F472B6' // Pink
-    if (cloud.includes(skill)) return '#FBBF24' // Yellow
-    return '#A78BFA' // Purple for others
-  }
 
   return (
     <group ref={ref} position={position}>
-      <Text
-        fontSize={0.25}
-        color={getColor(skill)}
-        anchorX="center"
-        anchorY="middle"
-        font="/fonts/inter-bold.woff"
-      >
-        {skill}
+      <Text fontSize={fontSize} color={skill.color} anchorX="center" anchorY="middle" font={FONT_URL}>
+        {skill.name}
       </Text>
     </group>
   )
 }
 
-function Globe() {
+function Globe({ skills }: { skills: GlobeSkill[] }) {
   const groupRef = useRef<THREE.Group>(null)
+  const radius = 4.2
+  // Smaller labels when there are many skills, so they do not overlap.
+  const fontSize = skills.length > 45 ? 0.17 : skills.length > 30 ? 0.21 : 0.26
+
+  const positions = useMemo(
+    () => skills.map((_, index) => spherePoint(index, skills.length, radius)),
+    [skills]
+  )
+
+  // Fixed links between neighbouring labels (no randomness, so the globe looks the same on every visit).
+  const lines = useMemo(() => {
+    const points: THREE.Vector3[] = []
+    for (let i = 0; i + 3 < positions.length; i += 2) points.push(positions[i], positions[i + 3])
+    return new THREE.BufferGeometry().setFromPoints(points)
+  }, [positions])
 
   useFrame(({ clock }) => {
     if (groupRef.current) {
-      groupRef.current.rotation.y = clock.getElapsedTime() * 0.1
       groupRef.current.rotation.x = Math.sin(clock.getElapsedTime() * 0.05) * 0.1
     }
   })
 
   return (
     <group ref={groupRef}>
-      {/* Wireframe sphere */}
       <mesh>
-        <sphereGeometry args={[3, 32, 32]} />
-        <meshBasicMaterial
-          color="#3B82F6"
-          wireframe
-          transparent
-          opacity={0.1}
-        />
+        <sphereGeometry args={[radius - 0.4, 32, 32]} />
+        <meshBasicMaterial color="#3B82F6" wireframe transparent opacity={0.1} />
       </mesh>
-      
-      {/* Core glow */}
       <mesh>
         <sphereGeometry args={[0.5, 32, 32]} />
         <meshBasicMaterial color="#3B82F6" transparent opacity={0.5} />
       </mesh>
-      
-      {/* Skill texts */}
       {skills.map((skill, index) => (
-        <SkillText
-          key={skill}
-          skill={skill}
-          index={index}
-          total={skills.length}
-        />
+        <SkillLabel key={`${skill.name}-${index}`} skill={skill} position={positions[index]} fontSize={fontSize} />
       ))}
-      
-      {/* Connecting lines */}
-      <ConnectionLines />
+      <lineSegments geometry={lines}>
+        <lineBasicMaterial color="#3B82F6" transparent opacity={0.2} />
+      </lineSegments>
     </group>
   )
 }
 
-function ConnectionLines() {
-  const linesRef = useRef<THREE.LineSegments>(null)
-  
-  const geometry = useMemo(() => {
-    const points: THREE.Vector3[] = []
-    const total = skills.length
-    
-    for (let i = 0; i < 30; i++) {
-      const idx1 = Math.floor(Math.random() * total)
-      const idx2 = Math.floor(Math.random() * total)
-      if (idx1 === idx2) continue
-      
-      const phi1 = Math.acos(-1 + (2 * idx1) / total)
-      const theta1 = Math.sqrt(total * Math.PI) * phi1
-      const phi2 = Math.acos(-1 + (2 * idx2) / total)
-      const theta2 = Math.sqrt(total * Math.PI) * phi2
-      const radius = 3.5
-      
-      points.push(
-        new THREE.Vector3(
-          radius * Math.cos(theta1) * Math.sin(phi1),
-          radius * Math.sin(theta1) * Math.sin(phi1),
-          radius * Math.cos(phi1)
-        ),
-        new THREE.Vector3(
-          radius * Math.cos(theta2) * Math.sin(phi2),
-          radius * Math.sin(theta2) * Math.sin(phi2),
-          radius * Math.cos(phi2)
-        )
-      )
-    }
-    
-    const geo = new THREE.BufferGeometry().setFromPoints(points)
-    return geo
-  }, [])
-
-  return (
-    <lineSegments ref={linesRef} geometry={geometry}>
-      <lineBasicMaterial color="#3B82F6" transparent opacity={0.2} />
-    </lineSegments>
-  )
+/** Catches a failed 3D scene (no WebGL, font or GPU error) so the section still reads. */
+class SceneBoundary extends Component<{ fallback: ReactNode; children: ReactNode }, { failed: boolean }> {
+  state = { failed: false }
+  static getDerivedStateFromError() {
+    return { failed: true }
+  }
+  componentDidCatch(error: unknown) {
+    console.warn('3D skill globe could not render:', error)
+  }
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children
+  }
 }
 
-export default function SkillGlobe() {
+function webglAvailable() {
+  try {
+    const canvas = document.createElement('canvas')
+    return Boolean(window.WebGLRenderingContext && (canvas.getContext('webgl2') || canvas.getContext('webgl')))
+  } catch {
+    return false
+  }
+}
+
+export default function SkillGlobe({ categories }: { categories: SkillCategory[] }) {
+  const [supported, setSupported] = useState<boolean | null>(null)
+  const [reducedMotion, setReducedMotion] = useState(false)
+
+  useEffect(() => {
+    setSupported(webglAvailable())
+    setReducedMotion(window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+  }, [])
+
+  // The globe shows exactly the skills managed in the admin dashboard.
+  const legend = categories
+    .filter(category => category.skills.length > 0)
+    .map((category, index) => ({ title: category.title, color: PALETTE[index % PALETTE.length], skills: category.skills }))
+  const skills: GlobeSkill[] = legend.flatMap(entry => entry.skills.map(skill => ({ name: skill.name, color: entry.color })))
+
+  const fallback = (
+    <div className="flex h-full items-center justify-center px-6 text-sm text-[#667384] dark:text-dark-400">
+      The 3D view is not available on this device. The full skill list is shown above.
+    </div>
+  )
+
   return (
-    <div className="w-full h-[500px] md:h-[600px]">
-      <Canvas camera={{ position: [0, 0, 8], fov: 60 }}>
-        <ambientLight intensity={0.5} />
-        <pointLight position={[10, 10, 10]} />
-        <Globe />
-        <OrbitControls
-          enableZoom={false}
-          enablePan={false}
-          autoRotate
-          autoRotateSpeed={0.5}
-          minPolarAngle={Math.PI / 4}
-          maxPolarAngle={Math.PI * 3 / 4}
-        />
-      </Canvas>
-      
-      {/* Legend */}
-      <div className="flex flex-wrap justify-center gap-4 mt-4 text-sm">
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full bg-blue-400"></div>
-          <span className="text-gray-600 dark:text-gray-400">Programming</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full bg-green-400"></div>
-          <span className="text-gray-600 dark:text-gray-400">Hardware</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full bg-pink-400"></div>
-          <span className="text-gray-600 dark:text-gray-400">Frameworks</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full bg-yellow-400"></div>
-          <span className="text-gray-600 dark:text-gray-400">Cloud</span>
-        </div>
-        <div className="flex items-center gap-2">
-          <div className="w-3 h-3 rounded-full bg-purple-400"></div>
-          <span className="text-gray-600 dark:text-gray-400">Other</span>
-        </div>
+    <div className="w-full">
+      <div
+        className="h-[420px] w-full cursor-grab active:cursor-grabbing md:h-[560px]"
+        role="img"
+        aria-label={`Interactive 3D globe of ${skills.length} skills. Drag to rotate.`}
+      >
+        {supported === false || skills.length === 0 ? (
+          fallback
+        ) : supported ? (
+          <SceneBoundary fallback={fallback}>
+            <Canvas camera={{ position: [0, 0, 11], fov: 55 }} dpr={[1, 2]}>
+              <Suspense fallback={null}>
+                <Globe skills={skills} />
+              </Suspense>
+              <OrbitControls
+                enableZoom={false}
+                enablePan={false}
+                autoRotate={!reducedMotion}
+                autoRotateSpeed={0.6}
+                minPolarAngle={Math.PI / 4}
+                maxPolarAngle={(Math.PI * 3) / 4}
+              />
+            </Canvas>
+          </SceneBoundary>
+        ) : null}
+      </div>
+
+      <p className="mt-2 text-xs text-[#7A8491] dark:text-dark-500">Drag to rotate.</p>
+      <div className="mt-3 flex flex-wrap justify-center gap-x-5 gap-y-2 text-sm">
+        {legend.map(entry => (
+          <div key={entry.title} className="flex items-center gap-2">
+            <span className="h-3 w-3 rounded-full" style={{ backgroundColor: entry.color }} aria-hidden="true" />
+            <span className="text-gray-600 dark:text-gray-400">{entry.title}</span>
+          </div>
+        ))}
       </div>
     </div>
   )
