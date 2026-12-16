@@ -45,68 +45,77 @@ export default function Navbar() {
 
   return (
     <header
-      className={`fixed top-0 left-0 right-0 z-50 transition-all duration-300 ${
+      className={`fixed left-0 right-0 top-0 z-50 transition-all duration-300 ${
         isScrolled
-          ? 'bg-[#F7F5EF]/96 dark:bg-dark-950/96 backdrop-blur-xl border-b border-[#DDD7CC] dark:border-dark-800/80'
-          : 'bg-[#F7F5EF]/90 dark:bg-transparent backdrop-blur-md border-b border-[#E5E0D6]/80 dark:border-transparent'
+          ? 'border-b border-[#DDD7CC] bg-[#F7F5EF]/95 backdrop-blur-xl dark:border-dark-800/80 dark:bg-dark-950/95'
+          : 'border-b border-[#E5E0D6]/80 bg-[#F7F5EF]/90 backdrop-blur-md dark:border-transparent dark:bg-transparent'
       }`}
     >
       <nav className="section-container" aria-label="Main navigation">
-        <div className="flex items-center justify-between h-16 lg:h-20">
+        <div className="flex h-16 items-center justify-between lg:h-20">
           {/* Logo */}
           <Link
             href="/"
-            className="flex items-center gap-2.5 text-[#10243E] dark:text-white font-semibold text-lg hover:text-[#526E8A] dark:hover:text-primary-300 transition-colors tracking-tight"
+            className="flex items-center gap-2.5 text-lg font-semibold tracking-tight text-[#10243E] transition-colors hover:text-[#526E8A] dark:text-white dark:hover:text-primary-300"
             aria-label="Emmanuel Inambao - Home"
           >
-            <Cpu className="w-5 h-5 text-[#526E8A] dark:text-primary-400" aria-hidden="true" />
-            <span translate="no" className="notranslate hidden sm:inline">E.Inambao</span>
+            <Cpu className="h-5 w-5 text-[#526E8A] dark:text-primary-400" aria-hidden="true" />
+            <span translate="no" className="notranslate hidden sm:inline">
+              E.Inambao
+            </span>
           </Link>
 
           {/* Desktop Navigation */}
-          <div className="hidden lg:flex items-center gap-5">
+          <div className="hidden items-center gap-5 xl:flex">
             {navLinks.map((link) => (
               <Link
                 key={link.href}
                 href={link.href}
-                className="text-[#566273] dark:text-dark-300 hover:text-[#10243E] dark:hover:text-white transition-colors duration-200 font-medium text-sm"
+                className="whitespace-nowrap text-sm font-medium text-[#566273] transition-colors duration-200 hover:text-[#10243E] dark:text-dark-300 dark:hover:text-white"
               >
                 {link.label || t(link.labelKey || '')}
               </Link>
             ))}
+          </div>
 
+          {/* Tools stay visible at every width; the links above collapse into the menu below xl,
+              where they no longer fit on one line. */}
+          <div className="flex items-center gap-2 sm:gap-3">
             {/* Command Palette Trigger */}
             <button
               onClick={openCommandPalette}
-              className="hidden xl:flex items-center gap-2 px-3 py-1.5 text-xs text-[#667384] dark:text-dark-400 bg-white/45 dark:bg-dark-800/50
-                         border border-[#D9D4CA] dark:border-dark-700 rounded-sm hover:border-[#AAB6C2] dark:hover:border-dark-600 hover:text-[#10243E] dark:hover:text-dark-300 transition-all"
+              className="hidden items-center gap-2 whitespace-nowrap rounded-sm border border-[#D9D4CA] bg-white/45 px-3 py-1.5 text-xs text-[#667384]
+                         transition-all hover:border-[#AAB6C2] hover:text-[#10243E] dark:border-dark-700 dark:bg-dark-800/50 dark:text-dark-400 dark:hover:border-dark-600 dark:hover:text-dark-300 2xl:flex"
               aria-label="Search (Ctrl+K)"
             >
-              <Search className="w-3.5 h-3.5" />
-              <kbd className="text-[10px] text-dark-500 font-mono">Ctrl K</kbd>
+              <Search className="h-3.5 w-3.5" />
+              <kbd className="font-mono text-[10px] text-dark-500">Ctrl K</kbd>
             </button>
 
             <LanguageSwitcher />
             <ThemeToggle />
-            <Link href="/#contact" className="btn-primary text-sm rounded-md">
+            <Link
+              href="/#contact"
+              className="btn-primary !hidden whitespace-nowrap rounded-md !px-5 !py-2.5 text-sm sm:!inline-flex"
+            >
               {t('hero.cta.contact')}
             </Link>
-          </div>
 
-          {/* Mobile menu button */}
-          <button
-            onClick={() => setIsOpen(!isOpen)}
-            className="lg:hidden p-2 text-[#566273] dark:text-dark-300 hover:text-[#10243E] dark:hover:text-white transition-colors"
-            aria-label={isOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={isOpen}
-            aria-controls="mobile-menu"
-          >
-            {isOpen ? (
-              <X className="w-6 h-6" aria-hidden="true" />
-            ) : (
-              <Menu className="w-6 h-6" aria-hidden="true" />
-            )}
-          </button>
+            {/* Mobile menu button */}
+            <button
+              onClick={() => setIsOpen(!isOpen)}
+              className="p-2 text-[#566273] transition-colors hover:text-[#10243E] dark:text-dark-300 dark:hover:text-white xl:hidden"
+              aria-label={isOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={isOpen}
+              aria-controls="mobile-menu"
+            >
+              {isOpen ? (
+                <X className="h-6 w-6" aria-hidden="true" />
+              ) : (
+                <Menu className="h-6 w-6" aria-hidden="true" />
+              )}
+            </button>
+          </div>
         </div>
 
         {/* Mobile Navigation */}
@@ -118,9 +127,9 @@ export default function Navbar() {
               animate={{ opacity: 1, height: 'auto' }}
               exit={{ opacity: 0, height: 0 }}
               transition={{ duration: 0.3 }}
-              className="lg:hidden overflow-hidden"
+              className="max-h-[calc(100vh-5rem)] overflow-y-auto xl:hidden"
             >
-              <div className="py-4 space-y-2 border-t border-[#DDD7CC] dark:border-dark-800">
+              <div className="space-y-2 border-t border-[#DDD7CC] py-4 dark:border-dark-800">
                 {navLinks.map((link, index) => (
                   <motion.div
                     key={link.href}
@@ -131,8 +140,8 @@ export default function Navbar() {
                     <Link
                       href={link.href}
                       onClick={handleLinkClick}
-                      className="block py-3 px-4 text-center text-[#566273] dark:text-dark-300 hover:text-[#10243E] dark:hover:text-white hover:bg-white/60 dark:hover:bg-dark-800/50
-                                 rounded-lg transition-all duration-200 font-medium"
+                      className="block rounded-lg px-4 py-3 text-center font-medium text-[#566273] transition-all duration-200 hover:bg-white/60
+                                 hover:text-[#10243E] dark:text-dark-300 dark:hover:bg-dark-800/50 dark:hover:text-white"
                     >
                       {link.label || t(link.labelKey || '')}
                     </Link>

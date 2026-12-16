@@ -4,7 +4,6 @@ import { motion } from 'framer-motion'
 import { ArrowRight, BookOpen, Download, FileText, MapPin, MessageSquare } from 'lucide-react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { useState } from 'react'
 import { useProfile } from '@/lib/profile'
 import { useProjects } from '@/lib/projects'
 import AudioIntroduction from '@/components/ui/AudioIntroduction'
@@ -26,15 +25,15 @@ export default function Hero() {
   }
 
   const hasCover = Boolean(profile.coverImage)
-  // Width / height of the uploaded banner, so its box matches the image and nothing is cropped.
-  const [coverRatio, setCoverRatio] = useState(3.5)
   const initials = profile.name
     .split(/\s+/)
     .filter(Boolean)
-    .map(word => word[0])
+    .map((word) => word[0])
     .slice(0, 2)
     .join('')
     .toUpperCase()
+
+  const actionClass = 'whitespace-nowrap rounded-md !px-3 text-sm sm:text-base lg:!py-2.5'
 
   return (
     <section
@@ -44,150 +43,134 @@ export default function Hero() {
     >
       <div className="section-container">
         <div className="mx-auto max-w-[1180px] overflow-hidden rounded-xl border border-[#D9D2C4] bg-[#FCFBF7] shadow-[0_18px_45px_rgba(16,36,62,0.08)] dark:border-dark-700/80 dark:bg-dark-900 dark:shadow-xl dark:shadow-black/10">
-          {/* LinkedIn-style cover, only when one has been uploaded: an empty banner pushed the
-              introduction and buttons below the first screen. */}
+          {/* LinkedIn-style cover, shown only when one has been uploaded. The admin editor saves every
+              banner at 1400 x 400, so a 7:2 box fills edge to edge without cropping. */}
           {hasCover && (
-          <div
-            className="relative max-h-[min(260px,27vh)] w-full overflow-hidden bg-[#DCE4E9] dark:bg-dark-800"
-            style={{ aspectRatio: coverRatio }}
-          >
-            {/* The box takes the banner's own shape, so it is never cropped. On wide screens the height
-                is capped so the buttons stay on the first screen; the banner is then shown whole (contain)
-                and a blurred copy fills the sides. */}
-            {profile.coverImage ? (
-              <>
-                <Image
-                  src={profile.coverImage}
-                  alt=""
-                  aria-hidden="true"
-                  fill
-                  className="scale-110 object-cover object-center opacity-60 blur-2xl"
-                  sizes="(max-width: 1200px) 100vw, 1180px"
-                />
-                <Image
-                  src={profile.coverImage}
-                  alt="Emmanuel Inambao portfolio cover"
-                  fill
-                  onLoad={(event) => {
-                    const image = event.currentTarget
-                    if (image.naturalWidth && image.naturalHeight) setCoverRatio(image.naturalWidth / image.naturalHeight)
-                  }}
-                  className="object-contain object-center"
-                  sizes="(max-width: 1200px) 100vw, 1180px"
-                  priority
-                />
-              </>
-            ) : (
-              <div className="absolute inset-0 bg-gradient-to-br from-[#DCE4E9] via-[#E9E6DF] to-[#F7F5EF] dark:from-slate-800 dark:via-dark-900 dark:to-dark-950">
-                <div
-                  className="absolute inset-0 opacity-10"
-                  style={{
-                    backgroundImage: `url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.4'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E")`,
-                  }}
-                />
-              </div>
-            )}
-          </div>
+            <div className="relative aspect-[7/2] w-full bg-[#DCE4E9] dark:bg-dark-800">
+              <Image
+                src={profile.coverImage as string}
+                alt={`${profile.name} cover banner`}
+                fill
+                quality={90}
+                className="object-cover object-center"
+                sizes="(max-width: 1240px) 100vw, 1180px"
+                priority
+              />
+            </div>
           )}
 
-          <div className="relative px-5 pb-6 pt-5 sm:px-7 sm:pb-7 sm:pt-6 md:px-9">
-            {/* The photo sits below the banner, never on top of it, so the banner's logo and text stay visible. */}
-            <div className="flex items-center gap-4 sm:gap-5">
-            <motion.div
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ duration: 0.45 }}
-              className="shrink-0"
-            >
-              <div className="h-16 w-16 overflow-hidden rounded-full border-4 border-[#FCFBF7] bg-[#E9E6DF] shadow-lg dark:border-dark-900 dark:bg-dark-800 sm:h-20 sm:w-20 md:h-24 md:w-24">
-                {profile.image ? (
-                  <Image
-                    src={profile.image}
-                    alt={`Photo of ${profile.name}`}
-                    width={160}
-                    height={160}
-                    sizes="(max-width: 640px) 96px, (max-width: 768px) 112px, 128px"
-                    className="h-full w-full object-cover"
-                    priority
-                  />
-                ) : (
-                  <div
-                    className="flex h-full w-full items-center justify-center bg-[#10243E] font-display text-xl font-semibold tracking-wide text-white dark:bg-primary-600 sm:text-2xl"
-                    aria-hidden="true"
-                  >
-                    {initials}
+          <div
+            className={`relative px-5 pb-6 sm:px-7 sm:pb-8 lg:px-9 ${hasCover ? '' : 'pt-6 sm:pt-8'}`}
+          >
+            <div className="lg:flex lg:items-start lg:justify-between lg:gap-8">
+              <div className="min-w-0">
+                {/* The photo overlaps the banner's bottom-left corner, like a LinkedIn profile. The overlap stays
+                    under a third of the banner's height so it never covers the logo printed above it. */}
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.9 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  transition={{ duration: 0.45 }}
+                  className={`relative z-10 w-fit ${hasCover ? '-mt-7 sm:-mt-12 md:-mt-16 lg:-mt-20' : ''}`}
+                >
+                  <div className="h-24 w-24 overflow-hidden rounded-full border-4 border-[#FCFBF7] bg-[#E9E6DF] shadow-lg dark:border-dark-900 dark:bg-dark-800 sm:h-28 sm:w-28 md:h-36 md:w-36 lg:h-40 lg:w-40">
+                    {profile.image ? (
+                      <Image
+                        src={profile.image}
+                        alt={`Photo of ${profile.name}`}
+                        width={320}
+                        height={320}
+                        sizes="(max-width: 640px) 96px, (max-width: 768px) 112px, 160px"
+                        className="h-full w-full object-cover"
+                        priority
+                      />
+                    ) : (
+                      <div
+                        className="flex h-full w-full items-center justify-center bg-[#10243E] font-display text-2xl font-semibold tracking-wide text-white dark:bg-primary-600 md:text-4xl"
+                        aria-hidden="true"
+                      >
+                        {initials}
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
-            </motion.div>
+                </motion.div>
 
-            {/* Identity: who he is and where. */}
-            <motion.div initial="hidden" animate="visible" variants={itemVariants} className="min-w-0">
-              <p translate="no" className="notranslate text-xl font-semibold text-[#10243E] dark:text-white sm:text-2xl">
-                {profile.name}
-              </p>
-              <p className="mt-1 text-sm font-medium text-[#39495A] dark:text-dark-200 sm:text-base">
-                {profile.title}
-              </p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#667384] dark:text-dark-400">
-                <span className="flex items-center gap-1.5">
-                  <MapPin className="h-4 w-4" aria-hidden="true" />
-                  {profile.location}
-                </span>
-                <span className="inline-flex items-center gap-2 rounded-full border border-[#BFD5C4] bg-[#EFF7F1] px-3 py-1 text-xs font-semibold text-[#356244] dark:border-green-500/20 dark:bg-green-500/5 dark:text-green-400">
-                  <span className="h-2 w-2 rounded-full bg-green-500" aria-hidden="true" />
-                  {profile.status || 'Available for Engineering Projects'}
-                </span>
+                {/* Identity: who he is and where. */}
+                <motion.div
+                  initial="hidden"
+                  animate="visible"
+                  variants={itemVariants}
+                  className="mt-3"
+                >
+                  <p
+                    translate="no"
+                    className="notranslate text-2xl font-semibold text-[#10243E] dark:text-white lg:text-[1.75rem] lg:leading-9"
+                  >
+                    {profile.name}
+                  </p>
+                  <p className="mt-1 text-sm font-medium text-[#39495A] dark:text-dark-200 sm:text-base">
+                    {profile.title}
+                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-2 text-sm text-[#667384] dark:text-dark-400">
+                    <span className="flex items-center gap-1.5">
+                      <MapPin className="h-4 w-4" aria-hidden="true" />
+                      {profile.location}
+                    </span>
+                    <span className="inline-flex items-center gap-2 rounded-full border border-[#BFD5C4] bg-[#EFF7F1] px-3 py-1 text-xs font-semibold text-[#356244] dark:border-green-500/20 dark:bg-green-500/5 dark:text-green-400">
+                      <span className="h-2 w-2 rounded-full bg-green-500" aria-hidden="true" />
+                      {profile.status || 'Available for Engineering Projects'}
+                    </span>
+                  </div>
+                </motion.div>
               </div>
-            </motion.div>
+
+              {/* Actions sit beside the photo on computers, so they are visible without scrolling. */}
+              <motion.div
+                initial="hidden"
+                animate="visible"
+                variants={itemVariants}
+                className="mt-5 grid grid-cols-2 gap-3 sm:max-w-md lg:mt-6 lg:w-[23rem] lg:shrink-0"
+              >
+                <Link href="/projects" className={`btn-primary ${actionClass}`}>
+                  <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  View Projects
+                </Link>
+                <Link href="#contact" className={`btn-secondary ${actionClass}`}>
+                  <MessageSquare className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Contact Me
+                </Link>
+                <Link href="/case-studies" className={`btn-secondary ${actionClass}`}>
+                  <BookOpen className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  Case Studies
+                </Link>
+                {profile.cv ? (
+                  <a
+                    href={profile.cv}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    download
+                    className={`btn-secondary ${actionClass}`}
+                  >
+                    <Download className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    Download CV
+                  </a>
+                ) : (
+                  // No CV file uploaded yet: the /cv page renders the CV and offers "Save as PDF".
+                  <Link href="/cv" className={`btn-secondary ${actionClass}`}>
+                    <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
+                    View CV
+                  </Link>
+                )}
+              </motion.div>
             </div>
 
             {/* Value proposition. */}
             <motion.div initial="hidden" animate="visible" variants={itemVariants} className="mt-7">
-              <h1 className="max-w-4xl font-display text-[2rem] font-medium leading-[1.2] tracking-tight [text-wrap:balance] text-[#10243E] dark:text-white sm:text-4xl sm:leading-[1.2] md:text-[3.25rem] md:leading-[1.15]">
+              <h1 className="font-display text-[2rem] font-medium leading-[1.2] tracking-tight text-[#10243E] [text-wrap:balance] dark:text-white sm:text-4xl sm:leading-[1.2] lg:text-[2.75rem]">
                 {profile.headline}
               </h1>
               <p className="mt-4 max-w-3xl text-base leading-7 text-[#566273] dark:text-dark-300 sm:text-lg sm:leading-8">
                 {profile.intro}
               </p>
-            </motion.div>
-
-            <motion.div
-              initial="hidden"
-              animate="visible"
-              variants={itemVariants}
-              className="mt-6 grid gap-3 sm:flex sm:flex-wrap sm:items-center"
-            >
-              <Link href="/projects" className="btn-primary group justify-center rounded-md text-sm sm:text-base">
-                Explore Engineering Projects
-                <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1" aria-hidden="true" />
-              </Link>
-              <Link href="/case-studies" className="btn-secondary justify-center rounded-md text-sm sm:text-base">
-                <BookOpen className="h-4 w-4" aria-hidden="true" />
-                View Technical Case Studies
-              </Link>
-              <Link href="#contact" className="btn-secondary justify-center rounded-md text-sm sm:text-base">
-                <MessageSquare className="h-4 w-4" aria-hidden="true" />
-                Discuss a Collaboration
-              </Link>
-              {profile.cv ? (
-                <a
-                  href={profile.cv}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  download
-                  className="btn-secondary justify-center rounded-md text-sm sm:text-base"
-                >
-                  <Download className="h-4 w-4" aria-hidden="true" />
-                  Download CV
-                </a>
-              ) : (
-                // No CV file uploaded yet: the /cv page renders the CV and offers "Save as PDF".
-                <Link href="/cv" className="btn-secondary justify-center rounded-md text-sm sm:text-base">
-                  <FileText className="h-4 w-4" aria-hidden="true" />
-                  View CV
-                </Link>
-              )}
             </motion.div>
 
             {/* Key projects, labelled with their real status so prototypes and deployed systems are not blurred. */}

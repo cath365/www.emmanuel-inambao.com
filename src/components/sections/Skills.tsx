@@ -81,7 +81,7 @@ function OscilloscopeIcon() {
 // Skill badge component
 function SkillBadge({ name }: { name: string; level: number }) {
   return (
-    <div className="rounded-sm border border-[#DDD7CC] bg-white/65 p-3 text-sm font-medium text-[#39495A] transition hover:border-[#AAB6C2] dark:border-dark-700 dark:bg-dark-800/50 dark:text-dark-200 dark:hover:border-primary-500/50">
+    <div className="rounded-sm border border-[#DDD7CC] bg-white/65 px-3 py-2 text-sm font-medium text-[#39495A] transition hover:border-[#AAB6C2] dark:border-dark-700 dark:bg-dark-800/50 dark:text-dark-200 dark:hover:border-primary-500/50">
       {name}
     </div>
   )
@@ -123,7 +123,7 @@ function SkillCard({
       </div>
       
       {/* Skills grid */}
-      <div className="grid gap-2">
+      <div className="flex flex-wrap gap-2">
         {category.skills.map((skill) => (
           <SkillBadge key={skill.name} name={skill.name} level={skill.level} />
         ))}
