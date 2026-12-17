@@ -53,13 +53,33 @@ function normalized(value: string) {
 
 function isPricingIntent(value: string) {
   const q = normalized(value)
-  return /\b(price|pricing|cost|charge|charges|charged|budget|estimate|estimated|quotation|quote|fee|fees|payment|pay|upfront|deposit|amount|how much|rate|rates|expensive|cheap|affordable|market|competitor|agency|developer)\b/.test(q)
+  // Payment-method, comparison and "why hire Emmanuel" questions go to the assistant, which can
+  // answer them; only direct price questions get the fixed price list below.
+  if (/\b(paypal|wise|bank|wire|transfer|crypto|mobile money|method|methods|currency|currencies)\b/.test(q)) return false
+  return /\b(price|prices|pricing|cost|costs|charge|charges|charged|budget|estimate|estimated|quotation|quote|fee|fees|how much|upfront|deposit|rate|rates)\b/.test(q)
+}
+
+function visitorText(messages: ChatMessage[]) {
+  return messages.filter(message => message.role === 'user').slice(-4).map(message => message.content).join(' ')
+}
+
+// Local price comparisons only help a visitor who is asking about Zambia; an international
+// buyer asking "why not an agency elsewhere" should not be shown Zambian price tables.
+function wantsZambiaMarket(text: string) {
+  const q = normalized(text)
+  return /\b(zambia|zambian|lusaka|kwacha|zmw|local)\b/.test(q) &&
+    /\b(market|expensive|cheap|affordable|competitor|compare|comparison|agency|agencies|developer|developers|competitive)\b/.test(q)
+}
+
+function isInternationalVisitor(text: string) {
+  return /[$£€]/.test(text) || /\b(usd|dollar|dollars|gbp|pound|pounds|eur|euro|euros|international|abroad|overseas|united states|usa|america|uk|united kingdom|london|england|europe|canada|australia|kenya|nigeria|ghana|south africa|india|germany|france|paris)\b/.test(normalized(text))
 }
 
 function pricingResponse(messages: ChatMessage[], marketPricing: MarketPricingConfig) {
   const history = normalized(messages.slice(-6).map(message => message.content).join(' '))
   const hardwareContext = /\b(iot|esp32|arduino|sensor|hardware|robot|robotics|embedded|walking stick|smart stick|sim800|bluetooth|gps|ultrasonic)\b/.test(history)
-  const marketIntent = /\b(zambia|market|expensive|cheap|affordable|competitor|agency|developer|compare|comparison)\b/.test(history)
+  const marketIntent = wantsZambiaMarket(visitorText(messages))
+  const international = isInternationalVisitor(visitorText(messages))
   const marketRanges = marketRangeSummary(marketPricing)
   const marketLines = marketPricing.enabled && marketRanges.length > 0
     ? [
@@ -84,6 +104,9 @@ function pricingResponse(messages: ChatMessage[], marketPricing: MarketPricingCo
     '• IoT / connected-device engineering — custom quotation',
     '',
     'The upfront payment is 35% of the known total, with 65% remaining.',
+    international
+      ? 'These prices are set in Zambian kwacha (ZMW). For clients outside Zambia, Emmanuel confirms the final quote, currency and payment method with you directly: use Send inquiry or Book a meeting.'
+      : '',
     hardwareContext
       ? 'Because the project being discussed involves hardware / IoT, its device-engineering portion needs technical discovery before an exact price can be confirmed.'
       : '',
@@ -147,6 +170,18 @@ function clipList(value: unknown, max: number) {
   return Array.isArray(value) ? value.filter(item => typeof item === 'string').slice(0, max) : undefined
 }
 
+// Drops empty fields so they do not cost tokens on every message.
+function withoutEmpty<T>(value: T): T {
+  if (Array.isArray(value)) return value.map(withoutEmpty).filter(item => item !== undefined) as T
+  if (value && typeof value === 'object') {
+    const entries = Object.entries(value)
+      .map(([key, item]) => [key, withoutEmpty(item)] as const)
+      .filter(([, item]) => item !== undefined && item !== null && item !== '' && !(Array.isArray(item) && item.length === 0))
+    return Object.fromEntries(entries) as T
+  }
+  return value
+}
+
 function compactPortfolioContext(sections: Record<string, unknown>) {
   const profile = sections.profile && typeof sections.profile === 'object' ? sections.profile : null
   const projects = Array.isArray(sections.projects) && sections.projects.length > 0
@@ -182,9 +217,9 @@ function compactPortfolioContext(sections: Record<string, unknown>) {
       page: project?.id ? `/projects/${project.id}` : undefined,
       title: project?.title,
       status: project?.status,
-      role: clip(project?.role, 80),
-      purpose: clip(project?.purpose, 180),
-      outcome: clip(project?.outcome, 160),
+      role: clip(project?.role, 60),
+      purpose: clip(project?.purpose, 140),
+      outcome: clip(project?.outcome, 110),
       techStack: clipList(project?.techStack, 8),
       liveUrl: project?.liveUrl || project?.websiteUrl,
       appStoreUrl: project?.appStoreUrl,
@@ -192,12 +227,12 @@ function compactPortfolioContext(sections: Record<string, unknown>) {
     })),
     services: services.map((service: any) => ({
       title: service?.title,
-      description: clip(service?.description, 140),
+      description: clip(service?.description, 100),
     })),
     skills: skills.map((category: any) => ({
       title: category?.title,
       skills: Array.isArray(category?.skills)
-        ? category.skills.map((skill: any) => skill?.name).filter(Boolean).slice(0, 12)
+        ? category.skills.map((skill: any) => skill?.name).filter(Boolean).slice(0, 8)
         : [],
     })),
     experiences: experiences.map((experience: any) => ({
@@ -206,7 +241,7 @@ function compactPortfolioContext(sections: Record<string, unknown>) {
       startDate: experience?.startDate,
       endDate: experience?.endDate,
       current: experience?.current,
-      description: clip(experience?.description, 220),
+      description: clip(experience?.description, 150),
     })),
     certifications: certifications.map((certification: any) => ({
       name: certification?.name || certification?.title,
@@ -217,8 +252,8 @@ function compactPortfolioContext(sections: Record<string, unknown>) {
       page: study?.slug ? `/case-studies/${study.slug}` : undefined,
       title: study?.title,
       status: study?.status,
-      overview: clip(study?.overview, 200),
-      technologies: clipList(study?.technologies, 8),
+      overview: clip(study?.overview, 140),
+      technologies: clipList(study?.technologies, 6),
     })),
     marketPricing: resolveMarketPricing(sections.marketPricing),
   }
@@ -245,11 +280,16 @@ GENERAL QUESTIONS
 - When discussing a prospective client's idea, explain how Emmanuel's documented skills/projects are relevant and outline a plausible technical approach. Clearly label that approach as a proposal, not something already built.
 - Ask at most 1-2 focused scoping questions when they would materially help.
 - For NEW PROJECT QUOTATIONS, use these current pricing rules instead of any legacy service price strings in PORTFOLIO DATA: Website ZMW 5,000 base; E-commerce + ZMW 3,000; Admin dashboard + ZMW 2,500; Payment integration + ZMW 2,000; Mobile application ZMW 12,000 base; every additional custom feature + ZMW 350; IoT integration custom quotation after technical discovery. The upfront payment is 35% of the known total and the remaining balance is 65%.
-- COMMERCIAL INTENT OVERRIDES PROJECT CONTEXT: if the visitor asks how much, what it costs, what Emmanuel charges, budget, estimate, quotation, fee, payment or upfront amount, answer the pricing question directly. Do not repeat a project description unless it is needed to explain why an IoT/hardware portion requires custom pricing.
-- ZAMBIA MARKET BENCHMARK: PORTFOLIO DATA may include admin-approved public Zambia pricing references. Use them only when the visitor asks whether a price is expensive, cheap, competitive, affordable, or how local agencies/developers charge. State that they are public reference points with their update date. Never let benchmark prices silently replace Emmanuel's fixed quotation rules.
+- COMMERCIAL INTENT OVERRIDES PROJECT CONTEXT: if the visitor asks how much, what it costs, what Emmanuel charges, budget, estimate, quotation, fee or upfront amount, answer the pricing question directly. Do not repeat a project description unless it is needed to explain why an IoT/hardware portion requires custom pricing.
+- ZAMBIA MARKET BENCHMARK: PORTFOLIO DATA may include admin-approved public Zambia pricing references. Use them only when the visitor asks how Emmanuel's prices compare within Zambia. State that they are public reference points with their update date. Never let benchmark prices silently replace Emmanuel's fixed quotation rules.
 - Never invent or alter a project quotation price. If a visitor raises a budget concern, explain value and suggest removing or phasing optional scope rather than changing fixed prices. Do not promise discounts. If a visitor wants a quote, tell them to use the AI Project Quotation flow at /start-project, which asks scope questions, explains charges, calculates the 35% upfront amount and generates a downloadable quotation.
 - Do not promise a delivery date, availability, discount or other commercial commitment unless explicitly documented.
-- Prefer concise answers: usually 2-5 short paragraphs or a compact list.
+- Keep every answer under about 150 words, so it is never cut off. Use a compact list when it helps.
+- Always write about Emmanuel in the third person ("Emmanuel built..."). Never write as Emmanuel ("I built", "my platform").
+- Describe a project feature only if that project's record states it.
+- Do not name tools, team practices, communication channels, working hours, availability, payment methods, contract terms, NDAs or delivery guarantees unless PORTFOLIO DATA states them. For these, say Emmanuel confirms them directly and point to Send inquiry or Book a meeting.
+- INTERNATIONAL CLIENTS: Emmanuel is based in Lusaka, Zambia (UTC+2) and his portfolio welcomes remote clients. Prices are set in Zambian kwacha (ZMW): never convert them into another currency. Say Emmanuel confirms the final quote, currency and payment method directly.
+- If asked why to choose Emmanuel over an agency or another developer, answer from documented evidence only: his end-to-end hardware and software work, his live and released projects, and that the client works directly with the engineer who builds the system. Never disparage other countries, agencies or developers, and do not quote prices in that answer.
 - The chat window shows plain text with links only: never use tables, headings or bold markup; use short "- " bullet lines.
 - When asked for a category of work (e.g. IoT, robotics, web), include only projects whose recorded tech stack or purpose actually matches it.\n- Reply in the visitor's language when it is clear from their message.
 - Understand follow-up references such as "it", "that project" and "the app" from the conversation.
@@ -267,7 +307,7 @@ IDENTITY
 - Do not imply Emmanuel personally wrote your answer in real time.
 
 PORTFOLIO DATA
-${JSON.stringify(portfolioContext)}`
+${JSON.stringify(withoutEmpty(portfolioContext))}`
 }
 
 export async function POST(request: NextRequest) {
@@ -305,14 +345,14 @@ export async function POST(request: NextRequest) {
           role: 'system',
           content: systemPrompt({
             ...context,
-            marketPricing: context.marketPricing.enabled
+            marketPricing: context.marketPricing.enabled && wantsZambiaMarket(visitorText(messages))
               ? { updatedAt: context.marketPricing.updatedAt, ranges: marketRangeSummary(context.marketPricing) }
               : undefined,
           }),
         },
         ...messages,
       ],
-      maxCompletionTokens: 550,
+      maxCompletionTokens: 700,
       temperature: 0.2,
       reasoningEffort: 'low',
       timeoutMs: 20_000,
@@ -327,6 +367,7 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'AI provider unavailable.' }, { status: 502 })
     }
 
+    console.info('Portfolio AI usage', groq.model, groq.usage)
     return NextResponse.json({
       answer: groq.text,
       provider: 'groq',

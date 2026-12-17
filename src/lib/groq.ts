@@ -16,7 +16,7 @@ type GroqRequestOptions = {
 }
 
 export type GroqResult =
-  | { ok: true; text: string; model: string }
+  | { ok: true; text: string; model: string; usage?: { promptTokens?: number; completionTokens?: number } }
   | { ok: false; reason: 'not_configured' | 'provider_error' | 'empty_response'; status?: number; detail?: string }
 
 const DEFAULT_MODEL = 'openai/gpt-oss-20b'
@@ -31,14 +31,34 @@ async function requestWithRetry(options: GroqRequestOptions, model: string): Pro
   return requestCompletion(options, model)
 }
 
+// Groq's per-minute token limits apply to each model separately, so when the main model is out of
+// tokens for this minute, a second model can still answer. Override with GROQ_FALLBACK_MODELS
+// (comma-separated); set it to an empty value to turn the fallback off.
+function fallbackModels(primary: string): string[] {
+  const configured = process.env.GROQ_FALLBACK_MODELS
+  const list = configured === undefined ? ['openai/gpt-oss-120b'] : configured.split(',')
+  return list.map(model => model.trim()).filter(model => model && model !== primary)
+}
+
+function isTokenRateLimit(result: GroqResult) {
+  return !result.ok && result.status === 429
+}
+
 export async function createGroqCompletion(options: GroqRequestOptions): Promise<GroqResult> {
-  const model = options.model || process.env.GROQ_MODEL || DEFAULT_MODEL
-  const result = await requestWithRetry(options, model)
+  let model = options.model || process.env.GROQ_MODEL || DEFAULT_MODEL
+  let result = await requestWithRetry(options, model)
 
   // Groq retires models; a stale GROQ_MODEL/GROQ_CHAT_MODEL env var must not take the assistant down.
   if (!result.ok && result.status === 404 && model !== DEFAULT_MODEL && result.detail?.includes('model_not_found')) {
     console.warn(`Groq model "${model}" is unavailable; falling back to ${DEFAULT_MODEL}. Update the model env var in Vercel.`)
-    return requestWithRetry(options, DEFAULT_MODEL)
+    model = DEFAULT_MODEL
+    result = await requestWithRetry(options, model)
+  }
+
+  for (const fallback of isTokenRateLimit(result) ? fallbackModels(model) : []) {
+    console.warn(`Groq model "${model}" hit its per-minute limit; trying ${fallback}.`)
+    result = await requestCompletion(options, fallback)
+    if (!isTokenRateLimit(result)) break
   }
   return result
 }
@@ -86,7 +106,15 @@ async function requestCompletion(options: GroqRequestOptions, model: string): Pr
       return { ok: false, reason: 'empty_response' }
     }
 
-    return { ok: true, text: text.trim(), model }
+    return {
+      ok: true,
+      text: text.trim(),
+      model,
+      usage: {
+        promptTokens: payload?.usage?.prompt_tokens,
+        completionTokens: payload?.usage?.completion_tokens,
+      },
+    }
   } catch (error) {
     return {
       ok: false,
