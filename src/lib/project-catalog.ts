@@ -482,5 +482,11 @@ export function mergeWithCurrentCatalog(data: unknown): Project[] {
     project => !catalogIds.has(project.id) && !legacyProjectIds.has(project.id)
   )
 
+  // Follow the order saved in admin, so a project added there (e.g. SchoolDesk) can be placed
+  // among the built-in ones on the homepage. Projects not saved yet keep catalog order, after them.
+  const savedPosition = new Map(incoming.map((project, index) => [project.id, index]))
   return [...mergedCatalog, ...customProjects]
+    .map((project, index) => ({ project, rank: savedPosition.get(project.id) ?? incoming.length + index }))
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ project }) => project)
 }
