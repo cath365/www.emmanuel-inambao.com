@@ -353,7 +353,7 @@ export async function POST(request: NextRequest) {
         ...messages,
       ],
       // Groq counts the full allowance against the per-minute limit; answers are capped near 150 words.
-      maxCompletionTokens: 500,
+      maxCompletionTokens: 650,
       temperature: 0.2,
       reasoningEffort: 'low',
       timeoutMs: 20_000,
