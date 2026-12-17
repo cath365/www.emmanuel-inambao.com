@@ -70,8 +70,9 @@ export default function Gallery() {
             <span className="gradient-text">Action</span>
           </h2>
           <p className="section-subheading mx-auto mt-4">
-            Photos and videos from projects, workshops, and events - 
-            showcasing engineering in the real world.
+            Real hardware, real classrooms and real results. Photos and videos from my engineering
+            projects, the robotics classes I run in Lusaka, hackathons, and programmes such as the
+            Stanbic Bank STEAM Programme with Robotix Institute Zambia.
           </p>
         </motion.div>
 
