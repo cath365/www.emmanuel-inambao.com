@@ -2879,6 +2879,7 @@ interface Visit {
 }
 
 function AnalyticsPanel() {
+  const { projects } = useProjects()
   const [visits, setVisits] = useState<Visit[]>([])
   const [loading, setLoading] = useState(true)
   const [days, setDays] = useState(7)
@@ -2927,6 +2928,31 @@ function AnalyticsPanel() {
   }
 
   const topPages = topN('page')
+
+  // Project pages (/projects/<id>) ranked by opens, with distinct visitors and the leading country.
+  const projectTitles = new Map(projects.map((p) => [p.id, p.title]))
+  const projectStats = new Map<string, { opens: number; people: Set<string>; countries: Record<string, number> }>()
+  visits.forEach((v) => {
+    const match = /^\/projects\/([^/?#]+)/.exec(v.page || '')
+    if (!match) return
+    const stat = projectStats.get(match[1]) ?? { opens: 0, people: new Set<string>(), countries: {} }
+    stat.opens += 1
+    stat.people.add(v.sessionId)
+    stat.countries[v.country] = (stat.countries[v.country] || 0) + 1
+    projectStats.set(match[1], stat)
+  })
+  const topProjects = Array.from(projectStats.entries())
+    .map(([id, stat]) => ({
+      id,
+      title: projectTitles.get(id) || id,
+      opens: stat.opens,
+      people: stat.people.size,
+      topCountry:
+        Object.entries(stat.countries).sort(([, a], [, b]) => (b as number) - (a as number))[0]?.[0] ||
+        'Unknown',
+    }))
+    .sort((a, b) => b.opens - a.opens || b.people - a.people)
+  const maxProjectOpens = topProjects[0]?.opens || 1
   const topCountries = topN('country')
   const topReferrers = topN('referrer')
   const deviceCounts = topN('device')
@@ -3037,6 +3063,53 @@ function AnalyticsPanel() {
             )
           })}
         </div>
+      </div>
+
+      <div className="mb-8 rounded-xl border border-dark-700 bg-dark-900/60 p-5">
+        <h3 className="mb-1 flex items-center gap-2 text-base font-semibold text-white">
+          <BarChart2 className="h-4 w-4 text-amber-400" /> Most Opened Projects
+        </h3>
+        <p className="mb-4 text-xs text-dark-500">
+          Project pages opened in the last {days} days. Visitors = different browser sessions.
+        </p>
+        {topProjects.length === 0 ? (
+          <p className="text-sm text-dark-500">No project pages opened in this period yet</p>
+        ) : (
+          <div className="space-y-3">
+            {topProjects.map((project, index) => (
+              <div key={project.id} className="flex items-center gap-3">
+                <span className="w-5 shrink-0 text-right text-xs font-semibold text-dark-500">
+                  {index + 1}
+                </span>
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-baseline justify-between gap-3">
+                    <a
+                      href={'/projects/' + project.id}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="truncate text-sm text-dark-200 hover:text-white hover:underline"
+                    >
+                      {project.title}
+                    </a>
+                    <span className="shrink-0 text-xs text-dark-500">
+                      {project.people} visitor{project.people === 1 ? '' : 's'} ·{' '}
+                      {countryFlags[project.topCountry] || '🌍'} {project.topCountry}
+                    </span>
+                  </div>
+                  <div className="mt-1 h-1.5 rounded-full bg-dark-700">
+                    <div
+                      className="h-full rounded-full bg-amber-500"
+                      style={{ width: `${(project.opens / maxProjectOpens) * 100}%` }}
+                    />
+                  </div>
+                </div>
+                <span className="w-8 shrink-0 text-right text-sm font-medium text-white">
+                  {project.opens}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="mb-8 grid grid-cols-1 gap-6 md:grid-cols-2">
