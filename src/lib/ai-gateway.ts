@@ -6,10 +6,12 @@ import type { GroqMessage, GroqResult } from '@/lib/groq'
 // https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions
 const GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions'
 
-// Tried in order. Both are on AI Gateway's free tier (checked 17 Dec 2026; Claude Haiku is not),
-// and with reasoning off each gave a complete ~100-word answer within the token allowance.
+// Tried in order; each model has its own free-tier rate limit. All are on AI Gateway's free tier
+// (checked 17 Dec 2026; Claude Haiku is not), and with reasoning off each gave a complete
+// ~100-word answer within the token allowance. In a 12-conversation client test the Gemini models
+// kept to the assistant's rules; gpt-oss-120b, the last resort, invented details more often.
 // Override with AI_GATEWAY_MODEL (comma-separated); set it to "off" to use Groq only.
-const DEFAULT_GATEWAY_MODELS = ['google/gemini-2.5-flash', 'openai/gpt-oss-120b']
+const DEFAULT_GATEWAY_MODELS = ['google/gemini-2.5-flash', 'google/gemini-2.5-flash-lite', 'openai/gpt-oss-120b']
 
 export function gatewayModels(): string[] {
   const configured = process.env.AI_GATEWAY_MODEL?.trim()
