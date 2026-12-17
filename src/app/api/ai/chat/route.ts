@@ -4,7 +4,8 @@ import { publicBlobToken } from '@/lib/blob-json'
 import { databaseReady, readDocument } from '@/lib/document-store'
 import { defaultProjects, mergeWithCurrentCatalog } from '@/lib/project-catalog'
 import { caseStudies as staticCaseStudies } from '@/lib/case-studies'
-import { createGroqCompletion } from '@/lib/groq'
+import { createGroqCompletion, type GroqMessage } from '@/lib/groq'
+import { createGatewayCompletion, gatewayCredential } from '@/lib/ai-gateway'
 import { marketRangeSummary, resolveMarketPricing, type MarketPricingConfig } from '@/lib/market-pricing'
 
 export const runtime = 'nodejs'
@@ -338,20 +339,34 @@ export async function POST(request: NextRequest) {
       })
     }
 
+    const chatMessages: GroqMessage[] = [
+      {
+        role: 'system',
+        content: systemPrompt({
+          ...context,
+          marketPricing: context.marketPricing.enabled && wantsZambiaMarket(visitorText(messages))
+            ? { updatedAt: context.marketPricing.updatedAt, ranges: marketRangeSummary(context.marketPricing) }
+            : undefined,
+        }),
+      },
+      ...messages,
+    ]
+
+    // Vercel AI Gateway first (no per-minute token cap like Groq's free tier); Groq if the
+    // Gateway is not set up, out of credit or failing.
+    const credential = gatewayCredential(request.headers.get('x-vercel-oidc-token'))
+    const gateway = await createGatewayCompletion({ messages: chatMessages, credential, maxTokens: 650 })
+    if (gateway.ok) {
+      console.info('Portfolio AI usage', gateway.model, gateway.usage)
+      return NextResponse.json({ answer: gateway.text, provider: 'vercel-ai-gateway', model: gateway.model })
+    }
+    if (gateway.reason !== 'not_configured') {
+      console.warn('AI Gateway unavailable; using Groq.', gateway.status, gateway.detail?.slice(0, 300))
+    }
+
     const groq = await createGroqCompletion({
       model: process.env.GROQ_CHAT_MODEL || process.env.GROQ_MODEL || 'openai/gpt-oss-20b',
-      messages: [
-        {
-          role: 'system',
-          content: systemPrompt({
-            ...context,
-            marketPricing: context.marketPricing.enabled && wantsZambiaMarket(visitorText(messages))
-              ? { updatedAt: context.marketPricing.updatedAt, ranges: marketRangeSummary(context.marketPricing) }
-              : undefined,
-          }),
-        },
-        ...messages,
-      ],
+      messages: chatMessages,
       // Groq counts the full allowance against the per-minute limit; answers are capped near 150 words.
       maxCompletionTokens: 650,
       temperature: 0.2,
