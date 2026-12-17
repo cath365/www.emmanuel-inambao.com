@@ -3005,21 +3005,37 @@ function AnalyticsPanel() {
         <h3 className="mb-4 flex items-center gap-2 text-base font-semibold text-white">
           <BarChart2 className="h-5 w-5 text-primary-400" /> Visits Per Day
         </h3>
-        <div className="flex h-32 items-end gap-1">
-          {dailyData.map(({ date, count }) => (
-            <div key={date} className="group flex flex-1 flex-col items-center gap-1">
-              <div className="text-xs text-dark-500 opacity-0 transition-opacity group-hover:opacity-100">
-                {count}
-              </div>
+        {/* Each bar sits in a box with a real height (absolute positioning), so its percentage
+            height resolves. Before, the bars' parent had no height and every bar was 0px tall. */}
+        <div className="flex h-44 gap-1">
+          {dailyData.map(({ date, count }) => {
+            const pct = (count / maxDaily) * 100
+            return (
               <div
-                className="w-full cursor-default rounded-t bg-primary-600/80 transition-colors hover:bg-primary-500"
-                style={{ height: `${Math.max((count / maxDaily) * 100, 4)}%` }}
-              />
-              <div className="text-dark-600" style={{ fontSize: '9px' }}>
-                {date.slice(5)}
+                key={date}
+                className="flex min-w-0 flex-1 flex-col items-center gap-1"
+                title={`${date}: ${count} visit${count === 1 ? '' : 's'}`}
+              >
+                <div className="relative w-full flex-1">
+                  {count > 0 && (
+                    <div
+                      className="absolute inset-x-0 text-center text-[10px] font-medium text-dark-300"
+                      style={{ bottom: `calc(${pct}% + 2px)` }}
+                    >
+                      {count}
+                    </div>
+                  )}
+                  <div
+                    className={`absolute inset-x-0 bottom-0 rounded-t transition-colors ${count > 0 ? 'bg-primary-600/80 hover:bg-primary-500' : 'bg-dark-700'}`}
+                    style={{ height: count > 0 ? `${Math.max(pct, 3)}%` : '2px' }}
+                  />
+                </div>
+                <div className="text-dark-500" style={{ fontSize: '9px' }}>
+                  {date.slice(5)}
+                </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       </div>
 
