@@ -6,14 +6,16 @@ import type { GroqMessage, GroqResult } from '@/lib/groq'
 // https://vercel.com/docs/ai-gateway/sdks-and-apis/openai-chat-completions
 const GATEWAY_URL = 'https://ai-gateway.vercel.sh/v1/chat/completions'
 
-// Chosen for instruction-following and multilingual answers at low cost. Override with
-// AI_GATEWAY_MODEL; set it to "off" to send every request to Groq instead.
-const DEFAULT_GATEWAY_MODEL = 'anthropic/claude-haiku-5.5'
+// Tried in order. Both are on AI Gateway's free tier (checked 17 Dec 2026; Claude Haiku is not),
+// and with reasoning off each gave a complete ~100-word answer within the token allowance.
+// Override with AI_GATEWAY_MODEL (comma-separated); set it to "off" to use Groq only.
+const DEFAULT_GATEWAY_MODELS = ['google/gemini-2.5-flash', 'openai/gpt-oss-120b']
 
-export function gatewayModel(): string | null {
+export function gatewayModels(): string[] {
   const configured = process.env.AI_GATEWAY_MODEL?.trim()
-  if (configured === 'off') return null
-  return configured || DEFAULT_GATEWAY_MODEL
+  if (configured === 'off') return []
+  const list = configured ? configured.split(',').map(model => model.trim()).filter(Boolean) : []
+  return list.length > 0 ? list : DEFAULT_GATEWAY_MODELS
 }
 
 /**
@@ -36,9 +38,23 @@ export async function createGatewayCompletion(options: {
   maxTokens?: number
   timeoutMs?: number
 }): Promise<GroqResult> {
-  const model = gatewayModel()
-  if (!model || !options.credential) return { ok: false, reason: 'not_configured' }
+  const models = gatewayModels()
+  if (models.length === 0 || !options.credential) return { ok: false, reason: 'not_configured' }
 
+  let result: GroqResult = { ok: false, reason: 'not_configured' }
+  for (const model of models) {
+    result = await requestModel(model, options)
+    // A bad credential fails every model; anything else (no access, busy, provider down) may
+    // succeed on the next one.
+    if (result.ok || result.status === 401) return result
+  }
+  return result
+}
+
+async function requestModel(
+  model: string,
+  options: { messages: GroqMessage[]; credential: string; maxTokens?: number; timeoutMs?: number }
+): Promise<GroqResult> {
   try {
     const response = await fetch(GATEWAY_URL, {
       method: 'POST',
@@ -46,11 +62,13 @@ export async function createGatewayCompletion(options: {
         Authorization: `Bearer ${options.credential}`,
         'Content-Type': 'application/json',
       },
-      // Only parameters every candidate model supports: some (e.g. Claude Haiku 5.5) reject temperature.
+      // No temperature: some models reject it. Reasoning off: otherwise hidden reasoning used most
+      // of the allowance and cut answers short (gpt-oss-120b) or cost 4x the tokens (Gemini).
       body: JSON.stringify({
         model,
         messages: options.messages,
         max_tokens: options.maxTokens ?? 650,
+        reasoning: { enabled: false },
       }),
       signal: AbortSignal.timeout(options.timeoutMs ?? 20_000),
     })
