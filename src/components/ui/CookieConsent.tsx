@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { useLanguage } from '@/lib/i18n'
+import { CONSENT_EVENT } from '@/lib/analytics'
 
 interface CookiePreferences {
   necessary: boolean
@@ -35,6 +36,7 @@ export default function CookieConsent() {
     localStorage.setItem('cookie-consent', JSON.stringify(allAccepted))
     localStorage.setItem('cookie-consent-date', new Date().toISOString())
     setShowBanner(false)
+    window.dispatchEvent(new Event(CONSENT_EVENT))
     // Enable analytics
     if (typeof window !== 'undefined' && (window as any).gtag) {
       (window as any).gtag('consent', 'update', {
@@ -49,6 +51,7 @@ export default function CookieConsent() {
     localStorage.setItem('cookie-consent', JSON.stringify(declined))
     localStorage.setItem('cookie-consent-date', new Date().toISOString())
     setShowBanner(false)
+    window.dispatchEvent(new Event(CONSENT_EVENT))
   }
 
   const handleSavePreferences = () => {
@@ -56,6 +59,7 @@ export default function CookieConsent() {
     localStorage.setItem('cookie-consent-date', new Date().toISOString())
     setShowBanner(false)
     setShowSettings(false)
+    window.dispatchEvent(new Event(CONSENT_EVENT))
     // Update analytics consent based on preferences
     if (typeof window !== 'undefined' && (window as any).gtag) {
       (window as any).gtag('consent', 'update', {

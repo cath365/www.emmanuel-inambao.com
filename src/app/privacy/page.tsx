@@ -69,9 +69,11 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong className="text-[#10243E] dark:text-white">Analytics.</strong> I use Vercel
-              Analytics and first-party visitor tracking to understand which pages and sections
-              visitors use. This helps me improve the site. Analytics cookies are optional — you can
-              decline them in the cookie banner.
+              Analytics and first-party visitor tracking, which set no cookies, to understand which
+              pages and sections visitors use. If you accept analytics cookies in the cookie banner,
+              Google Analytics also records the pages you visit, the projects you open and your
+              approximate location (country and city). Google Analytics does not load unless you
+              accept, and you can decline in the cookie banner.
             </li>
             <li>
               <strong className="text-[#10243E] dark:text-white">AI assistant.</strong> If you use
@@ -109,11 +111,12 @@ export default function PrivacyPage() {
             <li>Resend (email delivery, when configured)</li>
             <li>Formspree or Web3Forms (form delivery fallbacks)</li>
             <li>Vercel (hosting and Analytics)</li>
+            <li>Google Analytics, only if you accept analytics cookies</li>
             <li>Neon (database)</li>
             <li>Cloudinary (media storage)</li>
             <li>
               Google Translate, only if you choose a language other than English: the page text is
-              sent to Google to be translated. Nothing is sent to Google while you read in English.
+              sent to Google to be translated.
             </li>
             <li>Groq (AI assistant and case-study generation)</li>
           </ul>

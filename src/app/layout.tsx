@@ -4,6 +4,7 @@ import { Analytics } from '@vercel/analytics/react'
 import './globals.css'
 import Providers from '@/components/Providers'
 import VisitorTracker from '@/components/ui/VisitorTracker'
+import GoogleAnalytics from '@/components/ui/GoogleAnalytics'
 import { generatePersonSchema, generateWebsiteSchema } from '@/lib/schema'
 import { getInitialPortfolio } from '@/lib/portfolio-server'
 import { SITE_URL as siteUrl } from '@/lib/site'
@@ -103,6 +104,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
           <VisitorTracker />
         </Providers>
         <Analytics />
+        <GoogleAnalytics />
       </body>
     </html>
   )

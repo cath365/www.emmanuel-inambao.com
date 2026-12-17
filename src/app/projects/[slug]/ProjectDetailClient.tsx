@@ -1,5 +1,6 @@
 'use client'
 
+import { useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
 import { ArrowLeft, BookOpen, ExternalLink, Github, CheckCircle2, Network, Wrench, Globe } from 'lucide-react'
@@ -8,12 +9,20 @@ import EngineeringProjectDeepDive from '@/components/projects/EngineeringProject
 import { engineeringProjectDetails } from '@/lib/project-engineering-details'
 import { caseStudySlugByProjectId, splitProjectMedia } from '@/lib/project-catalog'
 import ArchitectureDiagram from '@/components/projects/ArchitectureDiagram'
+import { trackEvent } from '@/lib/analytics'
 
 export default function ProjectDetailClient({ slug }: { slug: string }) {
   const { projects } = useProjects()
   const project = projects.find(item => item.id === slug)
   const engineeringDetail = engineeringProjectDetails[slug]
   const caseStudySlug = caseStudySlugByProjectId[slug]
+  const projectTitle = project?.title
+
+  // Google Analytics: one "view_project" event per project page, carrying the project's name,
+  // so the report shows which projects visitors open.
+  useEffect(() => {
+    if (projectTitle) trackEvent('view_project', { project_id: slug, project_title: projectTitle })
+  }, [slug, projectTitle])
 
   if (!project) {
     return (
