@@ -217,10 +217,10 @@ function compactPortfolioContext(sections: Record<string, unknown>) {
       page: project?.id ? `/projects/${project.id}` : undefined,
       title: project?.title,
       status: project?.status,
-      role: clip(project?.role, 60),
-      purpose: clip(project?.purpose, 140),
-      outcome: clip(project?.outcome, 110),
-      techStack: clipList(project?.techStack, 8),
+      // Contribution keeps the assistant from saying Emmanuel built alone what he contributed to.
+      contribution: clip(project?.contribution, 50),
+      purpose: clip(project?.purpose, 120),
+      techStack: clipList(project?.techStack, 5),
       liveUrl: project?.liveUrl || project?.websiteUrl,
       appStoreUrl: project?.appStoreUrl,
       playStoreUrl: project?.playStoreUrl,
@@ -232,7 +232,7 @@ function compactPortfolioContext(sections: Record<string, unknown>) {
     skills: skills.map((category: any) => ({
       title: category?.title,
       skills: Array.isArray(category?.skills)
-        ? category.skills.map((skill: any) => skill?.name).filter(Boolean).slice(0, 8)
+        ? category.skills.map((skill: any) => skill?.name).filter(Boolean).slice(0, 6)
         : [],
     })),
     experiences: experiences.map((experience: any) => ({
@@ -252,8 +252,7 @@ function compactPortfolioContext(sections: Record<string, unknown>) {
       page: study?.slug ? `/case-studies/${study.slug}` : undefined,
       title: study?.title,
       status: study?.status,
-      overview: clip(study?.overview, 140),
-      technologies: clipList(study?.technologies, 6),
+      overview: clip(study?.overview, 100),
     })),
     marketPricing: resolveMarketPricing(sections.marketPricing),
   }
@@ -286,7 +285,8 @@ GENERAL QUESTIONS
 - Do not promise a delivery date, availability, discount or other commercial commitment unless explicitly documented.
 - Keep every answer under about 150 words, so it is never cut off. Use a compact list when it helps.
 - Always write about Emmanuel in the third person ("Emmanuel built..."). Never write as Emmanuel ("I built", "my platform").
-- Describe a project feature only if that project's record states it.
+- Describe a project feature only if that project's record states it. Use each project's "contribution" when describing Emmanuel's part: say he contributed to a project unless it records that he built it.
+- Never work out time-zone overlaps or specific meeting hours: say Emmanuel is in Lusaka (UTC+2) and agrees overlapping working hours with each client.
 - Do not name tools, team practices, communication channels, working hours, availability, payment methods, contract terms, NDAs or delivery guarantees unless PORTFOLIO DATA states them. For these, say Emmanuel confirms them directly and point to Send inquiry or Book a meeting.
 - INTERNATIONAL CLIENTS: Emmanuel is based in Lusaka, Zambia (UTC+2) and his portfolio welcomes remote clients. Prices are set in Zambian kwacha (ZMW): never convert them into another currency. Say Emmanuel confirms the final quote, currency and payment method directly.
 - If asked why to choose Emmanuel over an agency or another developer, answer from documented evidence only: his end-to-end hardware and software work, his live and released projects, and that the client works directly with the engineer who builds the system. Never disparage other countries, agencies or developers, and do not quote prices in that answer.
@@ -352,7 +352,8 @@ export async function POST(request: NextRequest) {
         },
         ...messages,
       ],
-      maxCompletionTokens: 700,
+      // Groq counts the full allowance against the per-minute limit; answers are capped near 150 words.
+      maxCompletionTokens: 500,
       temperature: 0.2,
       reasoningEffort: 'low',
       timeoutMs: 20_000,
