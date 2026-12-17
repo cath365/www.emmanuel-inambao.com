@@ -437,11 +437,6 @@ export const legacyProjectIds = new Set([
   'oil-level-monitoring',
 ])
 
-const legacyFeaturedByProjectId: Record<string, boolean> = {
-  'denuel-one-pro-ai-x': true,
-  'aquawatch-nrw': false,
-}
-
 const legacyRoleByProjectId: Record<string, string> = {
   'smart-cooking-oil-dispenser': 'Lead Embedded & Full-Stack Engineer',
   'smart-walking-stick': 'IoT & Assistive Systems Developer',
@@ -468,12 +463,8 @@ export function mergeWithCurrentCatalog(data: unknown): Project[] {
     if (legacyRoleByProjectId[current.id] && saved.role === legacyRoleByProjectId[current.id]) {
       merged.role = current.role
     }
-    if (
-      Object.prototype.hasOwnProperty.call(legacyFeaturedByProjectId, current.id) &&
-      saved.featured === legacyFeaturedByProjectId[current.id]
-    ) {
-      merged.featured = current.featured
-    }
+    // "Featured" always follows the admin's saved choice. An older migration rule here reset
+    // AquaWatch and Denuel One to their code defaults, so the admin could not change them.
     return merged
   })
 
