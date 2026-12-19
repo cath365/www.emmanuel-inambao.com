@@ -1483,3 +1483,34 @@ test('a suspended Blob store is reported, not thrown, during import', async () =
     delete process.env.DATABASE_URL
   }
 })
+
+test('WhatsApp alert is off without CallMeBot settings and sends no request', async () => {
+  const { notifyOwnerWhatsApp } = load('src/lib/notifications.ts')
+  assert.equal(await notifyOwnerWhatsApp({ subject: 'Contact Form: Test', message: 'Hello' }), false)
+})
+
+test('WhatsApp alert calls CallMeBot with phone, key and an encoded summary', async () => {
+  process.env.CALLMEBOT_WHATSAPP_PHONE = ' +260973914432 '
+  process.env.CALLMEBOT_API_KEY = ' 123456 '
+  let requested
+  global.fetch = async (url) => { requested = new URL(String(url)); return new Response('Message queued', { status: 200 }) }
+  const { notifyOwnerWhatsApp } = load('src/lib/notifications.ts')
+  assert.equal(await notifyOwnerWhatsApp({ subject: 'Contact Form: Engineering Contract', message: 'Name: Mwila\n\nNeed an IoT system & dashboard' }), true)
+  assert.equal(requested.origin + requested.pathname, 'https://api.callmebot.com/whatsapp.php')
+  assert.equal(requested.searchParams.get('phone'), '+260973914432')
+  assert.equal(requested.searchParams.get('apikey'), '123456')
+  assert.match(requested.searchParams.get('text'), /Engineering Contract/)
+  assert.match(requested.searchParams.get('text'), /IoT system & dashboard/)
+})
+
+test('A failing WhatsApp alert never fails the submission', async () => {
+  process.env.CALLMEBOT_WHATSAPP_PHONE = '+260973914432'
+  process.env.CALLMEBOT_API_KEY = '123456'
+  global.fetch = async () => { throw new Error('network down') }
+  previousError = console.error; console.error = () => {}
+  const { submissionResponse } = load('src/lib/notifications.ts')
+  const response = await submissionResponse(true, { subject: 'Booking', message: 'x' }, 'ok')
+  console.error = previousError
+  assert.equal(response.status, 200)
+  assert.equal((await response.json()).success, true)
+})

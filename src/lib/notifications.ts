@@ -57,8 +57,37 @@ export async function notifyOwner(notice: Notice) {
   }
 }
 
+// Optional WhatsApp alert to the owner's own phone through CallMeBot's free
+// personal API. Stays off until both variables are set in Vercel. It never
+// affects the visitor's result: failures are logged and ignored.
+export function whatsappAlertConfigured() {
+  return Boolean(process.env.CALLMEBOT_WHATSAPP_PHONE?.trim() && process.env.CALLMEBOT_API_KEY?.trim())
+}
+
+export function whatsappAlertText(notice: Notice) {
+  const body = notice.message.replace(/\s+\n/g, '\n').trim()
+  const clipped = body.length > 700 ? `${body.slice(0, 700)}…` : body
+  return `📩 *${notice.subject}*\n\n${clipped}\n\nOpen admin → Leads / Bookings to reply.`
+}
+
+export async function notifyOwnerWhatsApp(notice: Notice) {
+  if (!whatsappAlertConfigured()) return false
+  try {
+    const url = new URL('https://api.callmebot.com/whatsapp.php')
+    url.searchParams.set('phone', process.env.CALLMEBOT_WHATSAPP_PHONE!.trim())
+    url.searchParams.set('text', whatsappAlertText(notice))
+    url.searchParams.set('apikey', process.env.CALLMEBOT_API_KEY!.trim())
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
+    if (!response.ok) console.error('WhatsApp alert failed: HTTP', response.status)
+    return response.ok
+  } catch (error) {
+    console.error('WhatsApp alert unavailable:', error instanceof Error ? error.message : error)
+    return false
+  }
+}
+
 export async function submissionResponse(saved: boolean, notice: Notice, message: string) {
-  const notification = await notifyOwner(notice)
+  const [notification] = await Promise.all([notifyOwner(notice), notifyOwnerWhatsApp(notice)])
   const success = saved || notification.emailSent
   return NextResponse.json({
     ...notification, saved, success, message,
