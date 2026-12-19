@@ -86,8 +86,32 @@ export async function notifyOwnerWhatsApp(notice: Notice) {
   }
 }
 
+// Optional Telegram alert through CallMeBot's free text API. The owner first
+// authorizes the bot once (send /start to @CallMeBot_txtbot), then sets
+// CALLMEBOT_TELEGRAM_USER to their Telegram @username in Vercel.
+export function telegramAlertConfigured() {
+  return Boolean(process.env.CALLMEBOT_TELEGRAM_USER?.trim())
+}
+
+export async function notifyOwnerTelegram(notice: Notice) {
+  if (!telegramAlertConfigured()) return false
+  const raw = process.env.CALLMEBOT_TELEGRAM_USER!.trim()
+  const user = raw.startsWith('@') ? raw : `@${raw}`
+  try {
+    const url = new URL('https://api.callmebot.com/text.php')
+    url.searchParams.set('user', user)
+    url.searchParams.set('text', whatsappAlertText(notice).replace(/\*/g, ''))
+    const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
+    if (!response.ok) console.error('Telegram alert failed: HTTP', response.status)
+    return response.ok
+  } catch (error) {
+    console.error('Telegram alert unavailable:', error instanceof Error ? error.message : error)
+    return false
+  }
+}
+
 export async function submissionResponse(saved: boolean, notice: Notice, message: string) {
-  const [notification] = await Promise.all([notifyOwner(notice), notifyOwnerWhatsApp(notice)])
+  const [notification] = await Promise.all([notifyOwner(notice), notifyOwnerWhatsApp(notice), notifyOwnerTelegram(notice)])
   const success = saved || notification.emailSent
   return NextResponse.json({
     ...notification, saved, success, message,

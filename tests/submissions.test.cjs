@@ -1514,3 +1514,19 @@ test('A failing WhatsApp alert never fails the submission', async () => {
   assert.equal(response.status, 200)
   assert.equal((await response.json()).success, true)
 })
+
+test('Telegram alert sends to the configured username, adding @ when missing', async () => {
+  process.env.CALLMEBOT_TELEGRAM_USER = 'emmanuelinambao'
+  let requested
+  global.fetch = async (url) => { requested = new URL(String(url)); return new Response('ok', { status: 200 }) }
+  const { notifyOwnerTelegram } = load('src/lib/notifications.ts')
+  assert.equal(await notifyOwnerTelegram({ subject: 'Booking request', message: 'Name: Test' }), true)
+  assert.equal(requested.origin + requested.pathname, 'https://api.callmebot.com/text.php')
+  assert.equal(requested.searchParams.get('user'), '@emmanuelinambao')
+  assert.match(requested.searchParams.get('text'), /Booking request/)
+})
+
+test('Telegram alert is off without a username', async () => {
+  const { notifyOwnerTelegram } = load('src/lib/notifications.ts')
+  assert.equal(await notifyOwnerTelegram({ subject: 'x', message: 'y' }), false)
+})
