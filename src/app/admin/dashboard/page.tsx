@@ -106,6 +106,17 @@ export default function AdminDashboard() {
   const [quoteAlertsEnabled, setQuoteAlertsEnabled] = useState(false)
   const knownNewQuoteIdsRef = useRef<Set<string>>(new Set())
   const liveBadgesInitializedRef = useRef(false)
+  // New client messages (contact form, hire, start-project, chatbot) stay on
+  // screen until dismissed. Seen ids persist so a message alerts only once,
+  // including messages that arrived while the admin was logged out.
+  const [messageAlerts, setMessageAlerts] = useState<IncomingMessage[]>([])
+  const knownMessageIdsRef = useRef<Set<string>>(new Set())
+
+  const dismissMessageAlerts = (openLeads: boolean) => {
+    markMessagesSeen(messageAlerts.map((lead) => lead.id))
+    setMessageAlerts([])
+    if (openLeads) setActiveTab('leads')
+  }
   const audioContextRef = useRef<AudioContext | null>(null)
 
   const formatBadge = (value: number) => (value > 99 ? '99+' : String(value))
@@ -155,7 +166,7 @@ export default function AdminDashboard() {
 
       setQuoteAlertsEnabled(true)
       localStorage.setItem('admin-quote-alerts', 'enabled')
-      setNotification({ type: 'success', message: 'Quotation sound and browser alerts enabled.' })
+      setNotification({ type: 'success', message: 'Sound and browser alerts enabled for new messages and quotations.' })
       playQuoteAlertTone()
     } catch {
       setQuoteAlertsEnabled(true)
@@ -221,6 +232,34 @@ export default function AdminDashboard() {
         }
 
         knownNewQuoteIdsRef.current = new Set(newQuotes.map((lead: { id: string }) => lead.id))
+
+        const seen = readSeenMessageIds()
+        const unseenMessages = (newLeads as IncomingMessage[]).filter(
+          (lead) => !/quotation/i.test(String(lead.service || '')) && !seen.has(lead.id)
+        )
+        if (unseenMessages.length > 0) {
+          setMessageAlerts(unseenMessages)
+          // Sound and system notification only for messages arriving while the
+          // dashboard is open; the pop-up alone covers messages from earlier.
+          const fresh = liveBadgesInitializedRef.current
+            ? unseenMessages.filter((lead) => !knownMessageIdsRef.current.has(lead.id))
+            : []
+          if (fresh.length > 0 && quoteAlertsEnabled) {
+            playQuoteAlertTone()
+            if ('Notification' in window && Notification.permission === 'granted') {
+              const browserNotice = new Notification(`New message from ${fresh[0].name || 'a client'}`, {
+                body: messagePreview(fresh[0]),
+                tag: fresh[0].id,
+              })
+              browserNotice.onclick = () => {
+                window.focus()
+                setActiveTab('leads')
+                browserNotice.close()
+              }
+            }
+          }
+        }
+        knownMessageIdsRef.current = new Set(unseenMessages.map((lead) => lead.id))
         liveBadgesInitializedRef.current = true
       }
 
@@ -414,6 +453,80 @@ export default function AdminDashboard() {
         )}
       </AnimatePresence>
 
+      {/* New client message pop-up: stays until dismissed */}
+      <AnimatePresence>
+        {messageAlerts.length > 0 && (
+          <motion.div
+            role="alertdialog"
+            aria-labelledby="message-alert-title"
+            initial={{ opacity: 0, y: 40, scale: 0.97 }}
+            animate={{ opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0, y: 40, scale: 0.97 }}
+            className="fixed bottom-4 right-4 z-[60] w-[calc(100vw-2rem)] max-w-sm overflow-hidden rounded-2xl border border-primary-500/40 bg-dark-900 shadow-2xl shadow-primary-900/40"
+          >
+            <div className="flex items-center justify-between gap-3 border-b border-dark-700 bg-primary-600/15 px-4 py-3">
+              <div className="flex items-center gap-2">
+                <span className="relative flex h-2.5 w-2.5">
+                  <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-primary-400 opacity-75" />
+                  <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-primary-400" />
+                </span>
+                <h2 id="message-alert-title" className="text-sm font-semibold text-white">
+                  {messageAlerts.length === 1
+                    ? 'New message from a client'
+                    : `${messageAlerts.length} new messages from clients`}
+                </h2>
+              </div>
+              <button
+                type="button"
+                onClick={() => dismissMessageAlerts(false)}
+                className="rounded-md p-1 text-dark-400 transition-colors hover:bg-dark-800 hover:text-white"
+                aria-label="Dismiss new message alert"
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+            <ul className="max-h-72 divide-y divide-dark-800 overflow-y-auto">
+              {messageAlerts.slice(0, 3).map((lead) => (
+                <li key={lead.id} className="px-4 py-3">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <p className="truncate text-sm font-semibold text-white">{lead.name || 'Unnamed client'}</p>
+                    <span className="shrink-0 text-xs text-dark-400">{receivedAgo(lead.submittedAt)}</span>
+                  </div>
+                  <p className="mt-0.5 text-xs font-medium text-primary-300">{messageSource(lead.service)}</p>
+                  {messagePreview(lead) && (
+                    <p className="mt-1 line-clamp-2 text-xs leading-relaxed text-dark-300">{messagePreview(lead)}</p>
+                  )}
+                  <p className="mt-1 truncate text-xs text-dark-500">
+                    {[lead.email, lead.phone].filter(Boolean).join(' · ')}
+                  </p>
+                </li>
+              ))}
+            </ul>
+            {messageAlerts.length > 3 && (
+              <p className="border-t border-dark-800 px-4 py-2 text-xs text-dark-400">
+                and {messageAlerts.length - 3} more in Leads
+              </p>
+            )}
+            <div className="flex gap-2 border-t border-dark-700 p-3">
+              <button
+                type="button"
+                onClick={() => dismissMessageAlerts(true)}
+                className="flex flex-1 items-center justify-center gap-2 rounded-lg bg-primary-600 px-3 py-2 text-sm font-semibold text-white transition-colors hover:bg-primary-500"
+              >
+                <Mail className="h-4 w-4" /> View in Leads
+              </button>
+              <button
+                type="button"
+                onClick={() => dismissMessageAlerts(false)}
+                className="rounded-lg border border-dark-700 px-3 py-2 text-sm text-dark-300 transition-colors hover:border-dark-500 hover:text-white"
+              >
+                Later
+              </button>
+            </div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Header */}
       <header className="border-b border-dark-700 bg-dark-900">
         <div className="mx-auto w-full max-w-[1600px] px-4 sm:px-6 lg:px-8">
@@ -463,11 +576,11 @@ export default function AdminDashboard() {
                     ? 'border-green-500/30 bg-green-500/10 text-green-300'
                     : 'border-dark-700 bg-dark-800/50 text-dark-300 hover:border-primary-500/50 hover:text-white'
                 }`}
-                title="Enable sound and browser alerts for new quotations"
+                title="Enable sound and browser alerts for new client messages and quotations"
               >
                 <Bell className="h-4 w-4" />
                 <span className="hidden lg:inline">
-                  {quoteAlertsEnabled ? 'Quote alerts on' : 'Enable quote alerts'}
+                  {quoteAlertsEnabled ? 'Alerts on' : 'Enable sound alerts'}
                 </span>
               </button>
               <span className="hidden text-sm text-dark-400 xl:block">Welcome, {user?.email}</span>
@@ -2219,6 +2332,55 @@ function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
 }
 
 // Service Leads Panel Component
+interface IncomingMessage {
+  id: string
+  name?: string
+  email?: string
+  phone?: string
+  service?: string
+  details?: string
+  submittedAt?: string
+}
+
+const SEEN_MESSAGES_KEY = 'admin-seen-message-ids'
+
+function readSeenMessageIds(): Set<string> {
+  try {
+    const stored = JSON.parse(localStorage.getItem(SEEN_MESSAGES_KEY) || '[]')
+    return new Set(Array.isArray(stored) ? stored.map(String) : [])
+  } catch {
+    return new Set()
+  }
+}
+
+function markMessagesSeen(ids: string[]) {
+  const seen = readSeenMessageIds()
+  ids.forEach((id) => seen.add(id))
+  // Keep the newest few hundred ids so storage stays small.
+  localStorage.setItem(SEEN_MESSAGES_KEY, JSON.stringify(Array.from(seen).slice(-500)))
+}
+
+function messagePreview(lead: IncomingMessage) {
+  const text = String(lead.details || '').replace(/^Organisation:.*$/m, '').replace(/\s+/g, ' ').trim()
+  return text.length > 140 ? `${text.slice(0, 140)}…` : text
+}
+
+function messageSource(service?: string) {
+  const value = String(service || '')
+  return value.startsWith('Contact Form: ') ? value.slice('Contact Form: '.length) : value || 'Inquiry'
+}
+
+function receivedAgo(iso?: string) {
+  const ms = Date.now() - Date.parse(String(iso || ''))
+  if (!Number.isFinite(ms) || ms < 0) return ''
+  const minutes = Math.round(ms / 60000)
+  if (minutes < 1) return 'just now'
+  if (minutes < 60) return `${minutes} min ago`
+  const hours = Math.round(minutes / 60)
+  if (hours < 24) return `${hours} h ago`
+  return `${Math.round(hours / 24)} d ago`
+}
+
 interface ServiceLead {
   id: string
   name: string
