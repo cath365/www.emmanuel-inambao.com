@@ -58,9 +58,11 @@ export async function POST(request: NextRequest) {
 
     const { name, email, phone, subject, organisation, message, _honeypot, _startedAt } = body
 
-    if (_honeypot) {
-      return NextResponse.json({ success: true, message: 'Message received.' })
-    }
+    // Phone browsers (Samsung Internet, in-app browsers, password managers)
+    // auto-fill the hidden trap field, so a filled trap must never discard a
+    // real visitor's message. The timing and sender checks below still stop
+    // scripted spam; a filled trap only tags the saved message for review.
+    const trapFilled = typeof _honeypot === 'string' ? _honeypot.trim() !== '' : Boolean(_honeypot)
 
     if (
       typeof name !== 'string' || !name.trim() || name.length > 200 ||
@@ -105,6 +107,7 @@ export async function POST(request: NextRequest) {
       phone: normalizedNumber ? '+' + normalizedNumber : '',
       service: `Contact Form: ${collaboration}`,
       details: [
+        trapFilled && '⚠️ Possible spam: the hidden anti-bot field was filled (often just phone auto-fill). Check before replying.',
         String(organisation || '').trim() && `Organisation: ${String(organisation).trim()}`,
         String(message).trim(),
       ].filter(Boolean).join('\n\n'),

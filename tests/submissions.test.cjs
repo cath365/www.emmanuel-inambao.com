@@ -383,6 +383,17 @@ test('contact form rejects submissions made faster than a person could type', as
   assert.equal(writes.length, 0)
 })
 
+test('contact form saves a message even when phone auto-fill fills the hidden trap field', async () => {
+  const { api, writes } = contactApi()
+  const response = await api.POST(request('contact', contactForm({ _honeypot: 'Emmanuel Inambao' })))
+  const body = await response.json()
+  assert.equal(response.status, 200)
+  assert.equal(body.saved, true)
+  assert.equal(writes.length, 1)
+  assert.match(writes[0][0].details, /Possible spam/)
+  assert.match(writes[0][0].details, new RegExp(notice.message.slice(0, 20)))
+})
+
 test('contact form refuses unknown collaboration types and link-heavy messages', async () => {
   const { api, writes } = contactApi()
   assert.equal((await api.POST(request('contact', contactForm({ subject: 'Test inquiry' })))).status, 400)
