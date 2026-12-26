@@ -29,7 +29,7 @@ const defaultExperiences: Experience[] = [
     company: 'Robotix Institute',
     position: 'Robotics & IoT Engineer | Technical Project Manager',
     location: 'Lusaka, Zambia',
-    startDate: '',
+    startDate: '2025',
     endDate: '',
     current: true,
     description:
