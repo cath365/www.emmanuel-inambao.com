@@ -111,7 +111,7 @@ export const defaultProjects: Project[] = [
     status: 'Prototype / Active Development',
     projectType: 'Research & Development',
     organization: 'Robotix Institute',
-    contribution: 'Team / R&D contribution',
+    contribution: 'Designed and built by me',
     architecture: ['Camera + obstacle sensors on stick', 'ESP32 local communications', 'Phone app as compute bridge', 'On-device AI detection', 'Cloud AI scene analysis', 'Wireless headset guidance'],
     highlights: ['Camera remains on the stick', 'Phone acts as the compute bridge', 'Fast local detection path', 'Cloud-assisted scene reasoning'],
     media: [

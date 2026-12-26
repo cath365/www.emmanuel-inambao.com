@@ -333,7 +333,7 @@ export const caseStudies: CaseStudy[] = [
     role: 'Robotics & IoT Engineer',
     projectType: 'Research & Development',
     organization: 'Robotix Institute',
-    contribution: 'Team / R&D contribution',
+    contribution: 'Designed and built by me',
     context: 'The project is being developed in an assistive-technology context where visually impaired users need practical guidance without relying on holding a phone during movement.',
     requirements: [
       'Detect nearby obstacles and provide useful directional information rather than only a proximity warning.',
