@@ -66,7 +66,7 @@ export default function HireMe() {
             <ul className="grid gap-4">
               {options.map(({ icon: Icon, title, text }) => (
                 <li key={title} className="flex items-start gap-4 rounded-sm border border-[#DDD7CC] p-5 dark:border-dark-800">
-                  <span className="rounded-sm bg-[#E9EEF3] p-2.5 text-[#1F4E79] dark:bg-primary-500/10 dark:text-primary-300">
+                  <span className="shrink-0 rounded-sm bg-[#E9EEF3] p-2.5 text-[#1F4E79] dark:bg-primary-500/10 dark:text-primary-300">
                     <Icon className="h-5 w-5" aria-hidden="true" />
                   </span>
                   <div>
