@@ -16,6 +16,7 @@ import ClientLogos from '@/components/sections/ClientLogos'
 import HowIWork from '@/components/sections/HowIWork'
 import FAQ from '@/components/sections/FAQ'
 import OpenSource from '@/components/sections/OpenSource'
+import ResearchHighlights from '@/components/sections/ResearchHighlights'
 import SectionViewTracker from '@/components/ui/SectionViewTracker'
 import { pageMetadata } from '@/lib/seo'
 
@@ -36,6 +37,7 @@ export default function Home() {
           evidence → who → track record → capability → credentials → proof → engagement. */}
       <Hero />
       <Projects />
+      <ResearchHighlights />
       <About />
       <Experience />
       <Skills />

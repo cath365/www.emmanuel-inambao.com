@@ -4,6 +4,7 @@ import { getInitialPortfolio } from '@/lib/portfolio-server'
 import { jsonLd, pageMetadata } from '@/lib/seo'
 import { generateProjectSchema } from '@/lib/schema'
 import ProjectDetailClient from './ProjectDetailClient'
+import { getPublishedResearch } from '@/lib/research-store'
 
 export function generateStaticParams() {
   return defaultProjects.map((project) => ({ slug: project.id }))
@@ -36,10 +37,12 @@ export async function generateMetadata({ params }: { params: { slug: string } })
 
 export default async function ProjectPage({ params }: { params: { slug: string } }) {
   const project = await findProject(params.slug)
+  // The newest published report written about this project, if any.
+  const report = (await getPublishedResearch()).find((item) => item.relatedProjectId === params.slug)
   return (
     <>
       {project && <script type="application/ld+json" dangerouslySetInnerHTML={jsonLd(generateProjectSchema(project))} />}
-      <ProjectDetailClient slug={params.slug} />
+      <ProjectDetailClient slug={params.slug} report={report ? { slug: report.slug, title: report.title } : undefined} />
     </>
   )
 }

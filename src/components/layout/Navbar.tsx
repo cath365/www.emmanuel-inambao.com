@@ -16,6 +16,7 @@ const navLinks: Array<{ href: string; labelKey?: string; label?: string }> = [
   { href: '/capabilities', label: 'Capabilities' },
   { href: '/start-project', label: 'Start a Project' },
   { href: '/case-studies', labelKey: 'nav.caseStudies' },
+  { href: '/research', label: 'Research' },
   { href: '/blog', labelKey: 'nav.blog' },
 ]
 

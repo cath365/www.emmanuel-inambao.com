@@ -3,7 +3,7 @@
 import { useEffect } from 'react'
 import Link from 'next/link'
 import Image from 'next/image'
-import { ArrowLeft, BookOpen, ExternalLink, Github, CheckCircle2, Network, Wrench, Globe } from 'lucide-react'
+import { ArrowLeft, BookOpen, ExternalLink, FileText, Github, CheckCircle2, Network, Wrench, Globe } from 'lucide-react'
 import { useProjects } from '@/lib/projects'
 import EngineeringProjectDeepDive from '@/components/projects/EngineeringProjectDeepDive'
 import { engineeringProjectDetails } from '@/lib/project-engineering-details'
@@ -11,7 +11,7 @@ import { caseStudySlugByProjectId, splitProjectMedia } from '@/lib/project-catal
 import ArchitectureDiagram from '@/components/projects/ArchitectureDiagram'
 import { trackEvent } from '@/lib/analytics'
 
-export default function ProjectDetailClient({ slug }: { slug: string }) {
+export default function ProjectDetailClient({ slug, report }: { slug: string; report?: { slug: string; title: string } }) {
   const { projects } = useProjects()
   const project = projects.find(item => item.id === slug)
   const engineeringDetail = engineeringProjectDetails[slug]
@@ -73,6 +73,11 @@ export default function ProjectDetailClient({ slug }: { slug: string }) {
               <a href={project.githubUrl} target="_blank" rel="noopener noreferrer" className="btn-secondary">
                 <Github className="h-4 w-4" /> Source
               </a>
+            )}
+            {report && (
+              <Link href={`/research/${report.slug}`} className="btn-secondary" title={report.title}>
+                <FileText className="h-4 w-4" /> Read the technical report
+              </Link>
             )}
             {caseStudySlug && (
               <Link href={`/case-studies/${caseStudySlug}`} className="btn-secondary">
