@@ -64,6 +64,15 @@ export function whatsappAlertConfigured() {
   return Boolean(process.env.CALLMEBOT_WHATSAPP_PHONE?.trim() && process.env.CALLMEBOT_API_KEY?.trim())
 }
 
+// CallMeBot's firewall answers 403 and drops the whole message when a line
+// starts with an HTTP header name and a colon ("Location: Lusaka",
+// "Content-Type: ..."), because it looks like header injection. Visitors can
+// type such lines, so every alert is rewritten to "Location - Lusaka".
+const HEADER_LIKE_LINE = /^(\s*)(location|set-cookie|cookie|content-[a-z-]+|transfer-encoding|refresh|host|connection|cache-control|access-control-[a-z-]+|x-[a-z-]+|user-agent|referer|authorization|upgrade|link|vary|expires|pragma|server|via|etag|accept[a-z-]*)\s*:/gim
+export function safeAlertText(text: string) {
+  return text.replace(HEADER_LIKE_LINE, (_m, indent: string, name: string) => `${indent}${name} -`)
+}
+
 export function whatsappAlertText(notice: Notice) {
   const body = notice.message.replace(/\s+\n/g, '\n').trim()
   const clipped = body.length > 700 ? `${body.slice(0, 700)}…` : body
@@ -79,7 +88,7 @@ async function sendWhatsAppText(text: string) {
   try {
     const url = new URL('https://api.callmebot.com/whatsapp.php')
     url.searchParams.set('phone', process.env.CALLMEBOT_WHATSAPP_PHONE!.trim())
-    url.searchParams.set('text', text)
+    url.searchParams.set('text', safeAlertText(text))
     url.searchParams.set('apikey', process.env.CALLMEBOT_API_KEY!.trim())
     const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
     if (!response.ok) console.error('WhatsApp alert failed: HTTP', response.status)
@@ -117,7 +126,7 @@ async function sendTelegramText(text: string) {
   try {
     const url = new URL('https://api.callmebot.com/text.php')
     url.searchParams.set('user', user)
-    url.searchParams.set('text', text)
+    url.searchParams.set('text', safeAlertText(text))
     const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
     if (!response.ok) console.error('Telegram alert failed: HTTP', response.status)
     return response.ok

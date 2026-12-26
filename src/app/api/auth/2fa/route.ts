@@ -53,7 +53,7 @@ export async function POST(request: NextRequest) {
       if (!(await confirmTwoFactorSetup(body.code))) {
         return NextResponse.json({ error: 'That code did not match. Check the phone clock is automatic and try the newest code, or start setup again.' }, { status: 400 })
       }
-      await sendOwnerAlert(`✅ Two-factor login turned ON for your portfolio admin.\n\nTime: ${ctx.time}\nDevice: ${ctx.device}\nLocation: ${ctx.place} (approximate)\n\nFrom now on every admin login needs the 6-digit code from your authenticator app.`)
+      await sendOwnerAlert(`✅ Two-factor login turned ON for your portfolio admin.\n\nTime: ${ctx.time}\nDevice: ${ctx.device}\nPlace: ${ctx.place} (approximate)\n\nFrom now on every admin login needs the 6-digit code from your authenticator app.`)
       return NextResponse.json({ enabled: true })
     }
 
@@ -61,7 +61,7 @@ export async function POST(request: NextRequest) {
       if (!(await disableTwoFactor(body.code))) {
         return NextResponse.json({ error: 'Enter a current code from your authenticator app to turn two-factor login off.' }, { status: 400 })
       }
-      await sendOwnerAlert(`⚠️ Two-factor login turned OFF for your portfolio admin.\n\nTime: ${ctx.time}\nDevice: ${ctx.device}\nLocation: ${ctx.place} (approximate)\nIP: ${ctx.ip}\n\nIf this was not you, change ADMIN_PASSWORD and SESSION_SECRET in Vercel now.`)
+      await sendOwnerAlert(`⚠️ Two-factor login turned OFF for your portfolio admin.\n\nTime: ${ctx.time}\nDevice: ${ctx.device}\nPlace: ${ctx.place} (approximate)\nIP: ${ctx.ip}\n\nIf this was not you, change ADMIN_PASSWORD and SESSION_SECRET in Vercel now.`)
       return NextResponse.json({ enabled: false })
     }
 

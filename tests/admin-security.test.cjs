@@ -191,3 +191,39 @@ test('2FA setup only turns on after a correct code, and off only with a current 
   assert.equal(await sec.disableTwoFactor(totpCode(base32Decode(secret), currentCounter() + 1)), true)
   assert.equal(store.doc.totp, undefined)
 })
+
+test('alert text never contains header-like lines that CallMeBot blocks with 403', () => {
+  const { safeAlertText } = load('src/lib/notifications.ts')
+  const cleaned = safeAlertText('Name: Helen\nLocation: Lusaka\n  content-type: text/html\nSet-Cookie: a=b\nmy Location: stays mid-line\nIP: 1.2.3.4')
+  assert.doesNotMatch(cleaned, /^\s*(location|content-type|set-cookie)\s*:/im)
+  assert.match(cleaned, /^Location - Lusaka$/m)
+  assert.match(cleaned, /^Name: Helen$/m)
+  assert.match(cleaned, /^IP: 1\.2\.3\.4$/m)
+  assert.match(cleaned, /my Location: stays mid-line/)
+})
+
+test('the login alert actually sent to Telegram has no blocked lines', async () => {
+  const sent = []
+  process.env.CALLMEBOT_TELEGRAM_USER = '@owner'
+  const previousFetch = global.fetch
+  global.fetch = async (url) => { sent.push(new URL(String(url)).searchParams.get('text')); return { ok: true, status: 200 } }
+  try {
+    // Real notifications module this time, with fetch captured.
+    const api = load('src/app/api/auth/login/route.ts', {
+      'next/headers': { cookies: async () => ({ set: () => {} }) },
+      '@/lib/blob-json': { readPrivateJson: async () => ({}), updatePrivateJson: async (_p, _f, u) => u({}) },
+    })
+    const res = await api.POST(new NextRequest('https://portfolio.example/api/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json', 'x-forwarded-for': '203.0.113.9', 'x-vercel-ip-city': 'Lusaka', 'x-vercel-ip-country': 'ZM' },
+      body: JSON.stringify(good),
+    }))
+    assert.equal(res.status, 200)
+    assert.equal(sent.length, 1)
+    assert.match(sent[0], /Admin login to your portfolio/)
+    assert.match(sent[0], /Place: Lusaka, ZM/)
+    assert.doesNotMatch(sent[0], /^\s*location\s*:/im)
+  } finally {
+    global.fetch = previousFetch
+    delete process.env.CALLMEBOT_TELEGRAM_USER
+  }
+})
