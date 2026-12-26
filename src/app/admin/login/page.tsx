@@ -1,6 +1,6 @@
 'use client'
 
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useRouter } from 'next/navigation'
 import { useAuth } from '@/lib/auth'
 
@@ -9,18 +9,29 @@ export default function AdminLoginPage() {
   const router = useRouter()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [code, setCode] = useState('')
+  const [needsCode, setNeedsCode] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
+
+  // Show the authenticator-code box only when two-factor login is on.
+  useEffect(() => {
+    fetch('/api/auth/login', { cache: 'no-store' })
+      .then((res) => res.json())
+      .then((data) => setNeedsCode(Boolean(data.twoFactorRequired)))
+      .catch(() => {})
+  }, [])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
     setLoading(true)
-    const result = await login(email, password)
+    const result = await login(email, password, needsCode ? code.replace(/\s/g, '') : undefined)
     setLoading(false)
     if (result.success) {
       router.push('/admin/dashboard')
     } else {
+      setCode('')
       setError(result.error || 'Invalid credentials')
     }
   }
@@ -65,6 +76,24 @@ export default function AdminLoginPage() {
                 placeholder="Enter your password"
               />
             </div>
+
+            {needsCode && (
+              <div>
+                <label htmlFor="admin-code" className="block text-sm font-medium text-dark-200">Authenticator code</label>
+                <input
+                  id="admin-code"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/[^\d\s]/g, '').slice(0, 7))}
+                  inputMode="numeric"
+                  autoComplete="one-time-code"
+                  pattern="\d{3}\s?\d{3}"
+                  required
+                  className="mt-2 block w-full rounded-lg border border-dark-700 bg-dark-950 px-4 py-3 text-center font-mono text-xl tracking-[0.4em] text-white outline-none transition placeholder:text-dark-600 focus:border-primary-500"
+                  placeholder="000000"
+                />
+                <p className="mt-2 text-xs text-dark-500">The 6-digit code from Google Authenticator (or your authenticator app).</p>
+              </div>
+            )}
 
             {error && (
               <div className="rounded-lg border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-300" role="alert">

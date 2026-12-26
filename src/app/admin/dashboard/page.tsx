@@ -38,6 +38,7 @@ import {
   Clock,
   Calendar,
   BarChart2,
+  ShieldCheck,
   Monitor,
   RefreshCw,
   Sparkles,
@@ -65,6 +66,7 @@ import CaseStudyManager from '@/components/admin/CaseStudyManager'
 import ResearchManager from '@/components/admin/ResearchManager'
 import MarketPricingManager from '@/components/admin/MarketPricingManager'
 import InstitutionalProgramsEditor from '@/components/admin/InstitutionalProgramsEditor'
+import SecurityPanel from '@/components/admin/SecurityPanel'
 
 type TabType =
   | 'projects'
@@ -84,6 +86,7 @@ type TabType =
   | 'leads'
   | 'bookings'
   | 'analytics'
+  | 'security'
 
 export default function AdminDashboard() {
   const router = useRouter()
@@ -802,6 +805,17 @@ export default function AdminDashboard() {
                 </span>
               )}
             </button>
+            <button
+              onClick={() => setActiveTab('security')}
+              className={`-mb-px flex min-h-11 items-center justify-center gap-2 whitespace-nowrap border-b-2 px-3 py-3 text-sm font-medium transition-colors lg:-mb-0 lg:rounded-lg lg:border ${
+                activeTab === 'security'
+                  ? 'border-primary-500 text-primary-400 lg:bg-primary-500/10'
+                  : 'border-transparent text-dark-400 hover:text-white lg:border-dark-700 lg:bg-dark-900/40 lg:hover:border-dark-600 lg:hover:bg-dark-800/60'
+              }`}
+            >
+              <ShieldCheck className="h-5 w-5" />
+              Security
+            </button>
           </div>
         </div>
       </div>
@@ -1206,6 +1220,15 @@ export default function AdminDashboard() {
               exit={{ opacity: 0, x: -20 }}
             >
               <AnalyticsPanel />
+            </motion.div>
+          ) : activeTab === 'security' ? (
+            <motion.div
+              key="security"
+              initial={{ opacity: 0, x: 20 }}
+              animate={{ opacity: 1, x: 0 }}
+              exit={{ opacity: 0, x: -20 }}
+            >
+              <SecurityPanel />
             </motion.div>
           ) : null}
         </AnimatePresence>

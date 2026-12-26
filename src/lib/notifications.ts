@@ -71,11 +71,15 @@ export function whatsappAlertText(notice: Notice) {
 }
 
 export async function notifyOwnerWhatsApp(notice: Notice) {
+  return sendWhatsAppText(whatsappAlertText(notice))
+}
+
+async function sendWhatsAppText(text: string) {
   if (!whatsappAlertConfigured()) return false
   try {
     const url = new URL('https://api.callmebot.com/whatsapp.php')
     url.searchParams.set('phone', process.env.CALLMEBOT_WHATSAPP_PHONE!.trim())
-    url.searchParams.set('text', whatsappAlertText(notice))
+    url.searchParams.set('text', text)
     url.searchParams.set('apikey', process.env.CALLMEBOT_API_KEY!.trim())
     const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
     if (!response.ok) console.error('WhatsApp alert failed: HTTP', response.status)
@@ -94,13 +98,26 @@ export function telegramAlertConfigured() {
 }
 
 export async function notifyOwnerTelegram(notice: Notice) {
+  return sendTelegramText(whatsappAlertText(notice).replace(/\*/g, ''))
+}
+
+/**
+ * A free-form alert to the owner's phone (Telegram and WhatsApp when set up),
+ * used for security events such as admin logins. Never throws.
+ */
+export async function sendOwnerAlert(text: string) {
+  const [telegram, whatsapp] = await Promise.all([sendTelegramText(text), sendWhatsAppText(text)])
+  return telegram || whatsapp
+}
+
+async function sendTelegramText(text: string) {
   if (!telegramAlertConfigured()) return false
   const raw = process.env.CALLMEBOT_TELEGRAM_USER!.trim()
   const user = raw.startsWith('@') ? raw : `@${raw}`
   try {
     const url = new URL('https://api.callmebot.com/text.php')
     url.searchParams.set('user', user)
-    url.searchParams.set('text', whatsappAlertText(notice).replace(/\*/g, ''))
+    url.searchParams.set('text', text)
     const response = await fetch(url, { signal: AbortSignal.timeout(8000) })
     if (!response.ok) console.error('Telegram alert failed: HTTP', response.status)
     return response.ok
