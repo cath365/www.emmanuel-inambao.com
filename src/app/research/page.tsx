@@ -86,7 +86,7 @@ export default async function ResearchPage() {
                         <Link href={`/research/${item.slug}`} tabIndex={-1} aria-hidden="true" className="block">
                           {item.coverImage ? (
                             // eslint-disable-next-line @next/next/no-img-element -- cover may be a site path or remote photo
-                            <img src={item.coverImage} alt="" loading="lazy" className="aspect-[16/7] w-full border-b border-[#E3DED4] object-cover dark:border-dark-800" />
+                            <img src={item.coverImage} alt="" loading="lazy" className={`aspect-[16/7] w-full border-b border-[#E3DED4] dark:border-dark-800 ${/\.svg($|\?)/i.test(item.coverImage) ? 'bg-white object-contain p-3' : 'object-cover'}`} />
                           ) : (
                             <div className="flex aspect-[16/7] w-full items-center justify-center border-b border-[#E3DED4] bg-gradient-to-br from-[#EEF1F3] to-[#E3DED4] dark:border-dark-800 dark:from-dark-900 dark:to-dark-800">
                               <FileText className="h-10 w-10 text-[#7C8792]" aria-hidden="true" />

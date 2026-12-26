@@ -130,7 +130,7 @@ export default async function ResearchItemPage({ params }: { params: { slug: str
 
         {item.coverImage && (
           // eslint-disable-next-line @next/next/no-img-element -- cover may be a site path or a remote photo
-          <img src={item.coverImage} alt="" className="mt-10 aspect-[21/9] w-full rounded-2xl border border-[#E3DED4] object-cover dark:border-dark-800" />
+          <img src={item.coverImage} alt="" className={`mt-10 aspect-[21/9] w-full rounded-2xl border border-[#E3DED4] dark:border-dark-800 ${/\.svg($|\?)/i.test(item.coverImage) ? 'bg-white object-contain p-4 sm:p-6' : 'object-cover'}`} />
         )}
 
         <div className="mt-12 grid gap-12 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -183,7 +183,7 @@ export default async function ResearchItemPage({ params }: { params: { slug: str
           </article>
 
           {/* Sidebar */}
-          <aside className="space-y-6 lg:sticky lg:top-28 lg:self-start">
+          <aside className="space-y-6 lg:self-start">
             {(item.documentUrl || item.links.length > 0) && (
               <div className="space-y-3">
                 {item.documentUrl && (
