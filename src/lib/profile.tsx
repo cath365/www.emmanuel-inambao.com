@@ -43,7 +43,7 @@ const defaultProfile: Profile = {
   // Empty until a photo is uploaded in /admin; components fall back to a monogram.
   image: '',
   coverImage: '',
-  cv: '',
+  cv: '/cv/emmanuel-inambao-cv.pdf',
   status: 'Available for Engineering Projects',
   socialLinks: {
     github: 'https://github.com/cath365',
@@ -107,9 +107,8 @@ function normalizeProfileData(data: Partial<Profile> | null | undefined): Profil
   ) {
     merged.bio = defaultProfile.bio
   }
-  if (String(data?.cv || '').trim() === '/cv/emmanuel-inambao-cv.pdf') {
-    merged.cv = ''
-  }
+  // No CV uploaded in admin: use the two-page CV PDF served from /public/cv.
+  if (!String(merged.cv || '').trim()) merged.cv = defaultProfile.cv
   // The old default pointed at a file that was never committed to /public.
   if (String(data?.image || '').trim() === '/images/profile/profile.jpg') {
     merged.image = ''

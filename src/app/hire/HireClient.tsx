@@ -250,7 +250,7 @@ export default function HireClient() {
                 </Link>
                 {profile.cv && (
                   <a href={profile.cv} target="_blank" rel="noopener noreferrer" className="btn-secondary">
-                    Uploaded CV PDF
+                    Download CV (PDF)
                   </a>
                 )}
               </div>

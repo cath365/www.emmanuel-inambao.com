@@ -60,7 +60,7 @@ export default function CVClient() {
           <div className="flex flex-wrap gap-2">
             {profile.cv && (
               <a href={profile.cv} target="_blank" rel="noopener noreferrer" className="btn-secondary text-sm">
-                Uploaded CV document
+                Download CV (PDF)
               </a>
             )}
             <button onClick={() => window.print()} className="btn-primary text-sm">
