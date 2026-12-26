@@ -37,6 +37,10 @@ interface Draft {
   documentUrl: string
   links: ResearchLink[]
   relatedProjectId: string
+  reportNumber: string
+  coverImage: string
+  keyPointsText: string
+  body: string
 }
 
 const EMPTY: Draft = {
@@ -55,6 +59,10 @@ const EMPTY: Draft = {
   documentUrl: '',
   links: [],
   relatedProjectId: '',
+  reportNumber: '',
+  coverImage: '',
+  keyPointsText: '',
+  body: '',
 }
 
 function toDraft(item: ResearchItem): Draft {
@@ -74,6 +82,10 @@ function toDraft(item: ResearchItem): Draft {
     documentUrl: item.documentUrl,
     links: item.links,
     relatedProjectId: item.relatedProjectId,
+    reportNumber: item.reportNumber || '',
+    coverImage: item.coverImage || '',
+    keyPointsText: (item.keyPoints || []).join('\n'),
+    body: item.body || '',
   }
 }
 
@@ -148,6 +160,10 @@ export default function ResearchManager() {
           documentUrl: draft.documentUrl,
           links: draft.links,
           relatedProjectId: draft.relatedProjectId,
+          reportNumber: draft.reportNumber,
+          coverImage: draft.coverImage,
+          keyPoints: lines(draft.keyPointsText),
+          body: draft.body,
           draft: asDraft,
         },
       })
@@ -404,6 +420,32 @@ export default function ResearchManager() {
                 <option value="">None</option>
                 {projects.map((project) => <option key={project.id} value={project.id}>{project.title}</option>)}
               </select>
+            </div>
+
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label className={LABEL} htmlFor="r-number">Report number (optional)</label>
+                <input id="r-number" className={INPUT} value={draft.reportNumber} onChange={(e) => update('reportNumber', e.target.value)} placeholder="EI-TR-2026-01" />
+              </div>
+              <div>
+                <label className={LABEL} htmlFor="r-cover">Cover image (optional)</label>
+                <input id="r-cover" className={INPUT} value={draft.coverImage} onChange={(e) => update('coverImage', e.target.value)} placeholder="https://… or /images/…" />
+              </div>
+            </div>
+
+            <div>
+              <label className={LABEL} htmlFor="r-keypoints">Key points · one per line, up to 8</label>
+              <textarea id="r-keypoints" rows={4} className={INPUT} value={draft.keyPointsText} onChange={(e) => update('keyPointsText', e.target.value)} placeholder="One short sentence per line" />
+            </div>
+
+            <div>
+              <label className={LABEL} htmlFor="r-body">Full report text (optional, shown on the report page)</label>
+              <textarea id="r-body" rows={14} className={`${INPUT} font-mono text-xs leading-5`} value={draft.body} onChange={(e) => update('body', e.target.value)}
+                placeholder={'## 1. Introduction\nParagraph text…\n\n- bullet point\n\nTable: Caption\n| Column | Column |\n|---|---|\n| cell | cell |\n\n![Figure caption](/images/research/diagram.svg)\n\n> **Note:** a callout box'} />
+              <p className="mt-1.5 text-xs text-dark-500">
+                Format: <code>## Heading</code>, <code>### Sub-heading</code>, <code>- list</code>, <code>1. list</code>, <code>| tables |</code> with a <code>Table: caption</code> line above,
+                {' '}<code>![caption](image link)</code> for numbered figures, <code>&gt; callout</code>, <code>**bold**</code>, <code>*italic*</code>. Figures and tables are numbered automatically.
+              </p>
             </div>
 
             <div className="flex flex-wrap items-center gap-2 border-t border-dark-700 pt-4">

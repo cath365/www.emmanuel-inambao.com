@@ -84,6 +84,14 @@ export interface ResearchItem {
   links: ResearchLink[]
   /** Optional id of a project on /projects that this work belongs to. */
   relatedProjectId: string
+  /** Optional report number such as EI-TR-2026-01. */
+  reportNumber: string
+  /** Optional cover photo: an https URL or a site path such as /images/x.webp. */
+  coverImage: string
+  /** Up to 8 short key points shown above the report. */
+  keyPoints: string[]
+  /** Optional full report text in the simple report format (see report-format.ts). */
+  body: string
   /** Drafts are never shown publicly, listed in the sitemap or indexed. */
   draft: boolean
   updatedAt: string
@@ -112,6 +120,14 @@ export function safeUrl(value: unknown): string {
   } catch {
     return ''
   }
+}
+
+/** An https URL or a same-site path (/images/...). Anything else becomes ''. */
+export function safeImage(value: unknown): string {
+  const text = String(value ?? '').trim()
+  if (/^\/(?!\/)[\w\-./%]+$/.test(text)) return text
+  const url = safeUrl(text)
+  return url.startsWith('https://') ? url : ''
 }
 
 /** Accepts "10.x/y", "doi:10.x/y" or a doi.org URL; returns the bare DOI or ''. */
@@ -207,6 +223,10 @@ export function validateResearchItem(input: unknown, now = new Date()): Research
     documentUrl,
     links,
     relatedProjectId: cleanText(raw.relatedProjectId, 100),
+    reportNumber: cleanText(raw.reportNumber, 40),
+    coverImage: safeImage(raw.coverImage),
+    keyPoints: cleanList(raw.keyPoints, 8, 300),
+    body: cleanText(raw.body, 120000),
     draft: raw.draft !== false,
     updatedAt: now.toISOString(),
   }
@@ -252,4 +272,24 @@ export function formatPublicationDate(value: string) {
     ...(day ? { day: 'numeric' } : {}),
     timeZone: 'UTC',
   })
+}
+
+/** Approximate reading time of the abstract and report text, in minutes. */
+export function readingMinutes(item: Pick<ResearchItem, 'abstract' | 'body'>) {
+  const words = `${item.abstract} ${item.body}`.split(/\s+/).filter(Boolean).length
+  return Math.max(1, Math.round(words / 220))
+}
+
+/** A plain citation for a self-published or published work. */
+export function citationText(item: ResearchItem, url: string) {
+  const year = item.publicationDate.slice(0, 4)
+  const authors = item.authors.join(', ')
+  const parts = [
+    `${authors}${year ? ` (${year})` : ''}.`,
+    `${item.title}.`,
+    [RESEARCH_KINDS[item.kind], item.reportNumber].filter(Boolean).join(' ') + '.',
+    item.venue ? `${item.venue}.` : '',
+    item.doi ? `https://doi.org/${item.doi}` : url,
+  ]
+  return parts.filter(Boolean).join(' ')
 }
