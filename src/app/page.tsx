@@ -17,6 +17,7 @@ import HowIWork from '@/components/sections/HowIWork'
 import FAQ from '@/components/sections/FAQ'
 import OpenSource from '@/components/sections/OpenSource'
 import ResearchHighlights from '@/components/sections/ResearchHighlights'
+import HireMe from '@/components/sections/HireMe'
 import SectionViewTracker from '@/components/ui/SectionViewTracker'
 import { pageMetadata } from '@/lib/seo'
 
@@ -38,6 +39,7 @@ export default function Home() {
       <Hero />
       <Projects />
       <ResearchHighlights />
+      <HireMe />
       <About />
       <Experience />
       <Skills />
