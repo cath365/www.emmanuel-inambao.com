@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
-import { AGENT_IDLE_MS, STOP_COMMAND, isEchoOf, isPhone, recognitionLanguage, startMicLevel, voiceActivity, voiceWords } from '@/lib/voice-activity'
+import { AGENT_IDLE_MS, STOP_COMMAND, isEchoOf, isIOS, isPhone, joinTranscripts, recognitionLanguage, startMicLevel, voiceActivity, voiceWords } from '@/lib/voice-activity'
 
 // The 3D skill globe that moves with the voice. Loaded only when voice is used.
 const VoiceGlobe = dynamic(() => import('@/components/ui/SkillGlobe'), { ssr: false })
@@ -35,6 +35,8 @@ interface SpeechRecognitionLike {
   onresult: ((event: SpeechRecognitionEventLike) => void) | null
   onerror: ((event: { error: string }) => void) | null
   onend: (() => void) | null
+  onaudiostart?: (() => void) | null
+  onspeechstart?: (() => void) | null
   start: () => void
   stop: () => void
   abort: () => void
@@ -265,6 +267,27 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
   const sessionIdRef = useRef(0)
   const quickEndsRef = useRef(0)
   const unheardRef = useRef(0)
+  // Voice log for troubleshooting on a real phone: open the site with ?voicedebug=1.
+  const [voiceLog, setVoiceLog] = useState<string[] | null>(null)
+  const voiceDebugRef = useRef(false)
+  const logVoice = (line: string) => {
+    if (!voiceDebugRef.current) return
+    const time = new Date().toTimeString().slice(3, 8)
+    setVoiceLog(prev => [...(prev || []), time + ' ' + line].slice(-14))
+  }
+  useEffect(() => {
+    try {
+      if (/[?&]voicedebug=1/.test(window.location.search)) sessionStorage.setItem('voice-debug', '1')
+      if (/[?&]voicedebug=0/.test(window.location.search)) sessionStorage.removeItem('voice-debug')
+      if (sessionStorage.getItem('voice-debug') === '1') {
+        voiceDebugRef.current = true
+        const hasRecognition = Boolean(speechRecognitionCtor())
+        setVoiceLog(['phone: ' + isPhone() + ', voice input: ' + hasRecognition + ', speech: ' + ('speechSynthesis' in window) + ', lang: ' + navigator.language])
+      }
+    } catch {
+      // storage blocked: no voice log
+    }
+  }, [])
   // The speaking flag can stay set if a browser never reports the end of speech.
   const aiIsSpeaking = () => speakingRef.current && typeof window !== 'undefined' && 'speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)
   // Each send gets a number; an answer that arrives after a newer question is dropped.
@@ -330,7 +353,9 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     speechIdRef.current++
     if (speakingRef.current) speechEndedAtRef.current = Date.now()
     speakingRef.current = false
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
+      window.speechSynthesis.cancel()
+    }
     setSpeaking(false)
   }
 
@@ -394,7 +419,8 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
 
   // Mobile Safari only lets speech start from a tap; a silent utterance during the tap unlocks it.
   const unlockSpeech = () => {
-    if ('speechSynthesis' in window) {
+    // On Android a sound starting with the mic can make it stop listening at once.
+    if (isIOS() && 'speechSynthesis' in window) {
       const silent = new SpeechSynthesisUtterance(' ')
       silent.volume = 0
       window.speechSynthesis.speak(silent)
@@ -436,7 +462,12 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     // question, and a new question replaces one the AI is still working on.
     const finish = (raw: string) => {
       const text = raw.trim()
-      if (!text || !fromVisitor(text)) return false
+      if (!text) return false
+      if (!fromVisitor(text)) {
+        logVoice('ignored as echo: ' + JSON.stringify(text))
+        return false
+      }
+      logVoice((STOP_COMMAND.test(text) ? 'stop command: ' : 'sent: ') + JSON.stringify(text))
       stopSpeaking()
       setInput('')
       lastHeardRef.current = Date.now()
@@ -446,13 +477,15 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
 
     recognition.onresult = event => {
       if (session !== sessionIdRef.current) return
-      let text = ''
+      const parts: string[] = []
       let allFinal = true
       for (let i = consumed; i < event.results.length; i++) {
-        text += event.results[i][0].transcript
+        parts.push(event.results[i][0].transcript)
         if (!event.results[i].isFinal) allFinal = false
       }
+      const text = joinTranscripts(parts)
       heard = text
+      logVoice((allFinal ? 'heard: ' : 'hearing: ') + JSON.stringify(text))
       if (continuous && allFinal && text.trim()) {
         consumed = event.results.length
         heard = ''
@@ -470,7 +503,10 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       setInput(text) // the words appear in the box while the visitor speaks
     }
 
+    recognition.onaudiostart = () => logVoice('mic on')
+    recognition.onspeechstart = () => logVoice('speech detected')
     recognition.onerror = event => {
+      logVoice('error: ' + event.error)
       if (session !== sessionIdRef.current) return
       if (event.error === 'aborted') return
       if (event.error === 'no-speech') {
@@ -495,6 +531,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     }
 
     recognition.onend = () => {
+      logVoice('session ended')
       if (session !== sessionIdRef.current) return
       recognitionRef.current = null
       const visitorSpoke = finish(heard) || spoke
@@ -518,8 +555,10 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     recognitionRef.current = recognition
     try {
       recognition.start()
+      logVoice('listening (' + recognition.lang + (continuous ? ', continuous' : '') + ')')
       return true
-    } catch {
+    } catch (error) {
+      logVoice('start failed: ' + (error instanceof Error ? error.message : String(error)))
       recognitionRef.current = null
       return false
     }
@@ -1470,6 +1509,11 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                 </motion.button>
               </form>
               {micError && <p className="mt-2 text-xs text-red-600 dark:text-red-300" role="alert">{micError}</p>}
+              {voiceLog && (
+                <pre className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-gray-100 p-2 text-[10px] leading-snug text-gray-700 dark:bg-gray-900 dark:text-gray-300">
+                  {'Voice log\n' + voiceLog.join('\n')}
+                </pre>
+              )}
             </div>
           </motion.div>
         )}

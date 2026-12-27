@@ -44,3 +44,12 @@ test('voice input uses a language the speech service accepts', () => {
   assert.equal(recognitionLanguage('en'), 'en-US')
   assert.equal(recognitionLanguage(''), 'en-US')
 })
+
+test('Android repeated words are joined into one sentence', () => {
+  const { joinTranscripts } = load('src/lib/voice-activity.ts')
+  assert.equal(joinTranscripts(['what', 'what can', 'what can he build']), 'what can he build')
+  assert.equal(joinTranscripts(['what can', ' he build']), 'what can he build')
+  assert.equal(joinTranscripts(['he', 'hello there']), 'he hello there')
+  assert.equal(joinTranscripts(['how much is', 'is']), 'how much is')
+  assert.equal(joinTranscripts(['', 'tell me more']), 'tell me more')
+})

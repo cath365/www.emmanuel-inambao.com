@@ -87,3 +87,27 @@ export function isPhone() {
   const ua = navigator.userAgent || ''
   return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
 }
+
+// iPhone and iPad only let speech play after a tap; other browsers need no unlock.
+export function isIOS() {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent || ''
+  return /iPhone|iPad|iPod/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+}
+
+// Joins recognition results into one sentence. Chrome on Android repeats earlier words in
+// each new result ("what", "what can", "what can he build"), so a result that already
+// contains the text so far replaces it instead of being added to it.
+export function joinTranscripts(parts: string[]) {
+  let text = ''
+  for (const part of parts) {
+    const piece = part.trim()
+    if (!piece) continue
+    const p = piece.toLowerCase()
+    const t = text.toLowerCase()
+    if (text && (p === t || p.startsWith(t + ' '))) text = piece
+    else if (text && t.endsWith(' ' + p)) continue
+    else text = text ? text + ' ' + piece : piece
+  }
+  return text
+}
