@@ -1181,26 +1181,32 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
               </div>
             </div>
 
-            {/* Voice globe: the 3D skill globe moving with the visitor's or the AI's voice */}
-            <AnimatePresence initial={false}>
+            <div className="relative">
+            {/* Voice globe: during a voice conversation the 3D skill globe covers the
+                chat and moves with the visitor's or the AI's voice. */}
+            <AnimatePresence>
               {showVoiceGlobe && (
                 <motion.div
                   key="voice-globe"
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: 160, opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  className="relative overflow-hidden bg-gradient-to-b from-slate-950 to-slate-900"
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 1 }}
+                  exit={{ opacity: 0 }}
+                  transition={{ duration: 0.35 }}
+                  className="absolute inset-0 z-10 overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950"
                 >
                   <VoiceGlobe categories={skillCategories} voice />
-                  <p className="pointer-events-none absolute bottom-2 left-0 right-0 text-center text-[11px] font-medium tracking-wide text-white/80" aria-live="polite">
-                    {listening ? 'Listening…' : speaking ? 'Speaking…' : isTyping ? 'Thinking…' : ''}
-                  </p>
+                  <div className="pointer-events-none absolute bottom-3 left-0 right-0 px-4 text-center" aria-live="polite">
+                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/85">
+                      {listening ? 'Listening…' : speaking ? 'Speaking…' : isTyping ? 'Thinking…' : ''}
+                    </p>
+                    {listening && input && <p className="mt-1 line-clamp-2 text-sm text-white/70">{input}</p>}
+                  </div>
                 </motion.div>
               )}
             </AnimatePresence>
 
             {/* Messages */}
-            <div className={`${showVoiceGlobe ? 'h-[220px] sm:h-[250px]' : 'h-[300px] sm:h-[350px]'} overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4 transition-[height]`}>
+            <div className="h-[300px] sm:h-[350px] overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4">
               {messages.map((message, index) => (
                 <motion.div
                   key={index}
@@ -1272,6 +1278,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                 </motion.div>
               )}
               <div ref={messagesEndRef} />
+            </div>
             </div>
 
             {/* Input */}

@@ -179,7 +179,7 @@ export default function SkillGlobe({ categories, voice = false }: { categories: 
       <div className="h-full w-full" aria-hidden="true">
         {supported && (
           <SceneBoundary fallback={null}>
-            <Canvas camera={{ position: [0, 0, 14.5], fov: 55 }} dpr={[1, 1.5]}>
+            <Canvas camera={{ position: [0, 0, 11.5], fov: 55 }} dpr={[1, 1.5]}>
               <Suspense fallback={null}>
                 <Globe skills={skills} reactive calm={reducedMotion} />
               </Suspense>
