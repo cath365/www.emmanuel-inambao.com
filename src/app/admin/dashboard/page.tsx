@@ -53,6 +53,7 @@ import { normalizeWhatsAppNumber } from '@/lib/whatsapp'
 import { uploadAdminFile } from '@/lib/admin-upload'
 import ProjectMediaEditor from '@/components/admin/ProjectMediaEditor'
 import { autoDraftCaseStudy } from '@/lib/case-study-publishing'
+import { requestCvSummary } from '@/lib/cv-summary-client'
 import Image from 'next/image'
 import ExperienceEditor from '@/components/admin/ExperienceEditor'
 import TestimonialEditor from '@/components/admin/TestimonialEditor'
@@ -373,9 +374,24 @@ export default function AdminDashboard() {
     router.push('/admin/login')
   }
 
+  // A project marked "Show on my CV" with no CV description gets one written by the AI,
+  // so the CV PDF never shows an empty entry. It can be edited later in the project form.
+  const fillCvSummary = (project: Project) => {
+    if (!project.cvInclude || project.cvSummary?.trim()) return
+    requestCvSummary(project)
+      .then(({ summary }) => {
+        updateProject(project.id, { cvSummary: summary })
+        setNotification({ type: 'success', message: `CV description for "${project.title}" written. It is now on your CV; edit it in the project if needed.` })
+      })
+      .catch(() => {
+        // The CV falls back to the project's purpose line, so nothing is missing.
+      })
+  }
+
   const handleSaveProject = (project: Project) => {
     if (isCreating) {
       const created = addProject(project)
+      fillCvSummary(created)
       setNotification({
         type: 'success',
         message: 'Project created. Drafting its case study in the background…',
@@ -399,6 +415,7 @@ export default function AdminDashboard() {
     } else {
       updateProject(project.id, project)
       setNotification({ type: 'success', message: 'Project updated successfully!' })
+      fillCvSummary(project)
     }
     setEditingProject(null)
     setIsCreating(false)
@@ -421,6 +438,7 @@ export default function AdminDashboard() {
       systemLogic: '',
       outcome: '',
       featured: false,
+      cvInclude: true,
       githubUrl: '',
       liveUrl: '',
       appStoreUrl: '',
@@ -1918,7 +1936,23 @@ interface ProjectModalProps {
 
 function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
   const [formData, setFormData] = useState<Project>(project)
+  const [cvWriting, setCvWriting] = useState(false)
+  const [cvError, setCvError] = useState('')
   const [techInput, setTechInput] = useState('')
+
+  const writeCvSummary = async () => {
+    setCvWriting(true)
+    setCvError('')
+    try {
+      const { summary, source } = await requestCvSummary(formData)
+      setFormData(current => ({ ...current, cvSummary: summary }))
+      if (source === 'local') setCvError('The AI was unavailable, so this was built from your purpose and outcome. Edit it if needed.')
+    } catch (error) {
+      setCvError(error instanceof Error ? error.message : 'Could not write the CV description.')
+    } finally {
+      setCvWriting(false)
+    }
+  }
   const [uploading, setUploading] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
@@ -2176,6 +2210,46 @@ function ProjectModal({ project, isNew, onSave, onClose }: ProjectModalProps) {
               />
               <span className="text-dark-300">Featured Project</span>
             </label>
+          </div>
+
+          {/* CV */}
+          <div className="rounded-lg border border-dark-700 bg-dark-900/60 p-4">
+            <label className="flex cursor-pointer items-center gap-3">
+              <input
+                type="checkbox"
+                checked={Boolean(formData.cvInclude)}
+                onChange={(e) => setFormData({ ...formData, cvInclude: e.target.checked })}
+                className="h-5 w-5 rounded border-dark-600 bg-dark-900 text-primary-500 focus:ring-primary-500 focus:ring-offset-dark-800"
+              />
+              <span className="text-dark-300">Show on my CV (the Download CV PDF and the /cv page)</span>
+            </label>
+            {formData.cvInclude && (
+              <div className="mt-4">
+                <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                  <label className="text-sm font-medium text-dark-300">CV description</label>
+                  <button
+                    type="button"
+                    onClick={writeCvSummary}
+                    disabled={cvWriting || !formData.title.trim()}
+                    className="rounded-lg border border-primary-500/40 px-3 py-1.5 text-xs font-semibold text-primary-300 transition-colors hover:bg-primary-500/10 disabled:opacity-50"
+                  >
+                    {cvWriting ? 'Writing…' : formData.cvSummary?.trim() ? 'Rewrite with AI' : 'Write with AI'}
+                  </button>
+                </div>
+                <textarea
+                  value={formData.cvSummary || ''}
+                  onChange={(e) => setFormData({ ...formData, cvSummary: e.target.value })}
+                  rows={3}
+                  maxLength={600}
+                  className="w-full resize-none rounded-lg border border-dark-700 bg-dark-900 px-4 py-3 text-white placeholder-dark-500 transition-colors focus:border-primary-500 focus:outline-none"
+                  placeholder="One or two sentences for recruiters. Leave empty and the AI writes it when you save."
+                />
+                {cvError && <p className="mt-2 text-xs text-amber-300">{cvError}</p>}
+                <p className="mt-2 text-xs text-dark-500">
+                  The AI uses only what this form says. Check that it is accurate before relying on it.
+                </p>
+              </div>
+            )}
           </div>
 
           {/* Technologies */}

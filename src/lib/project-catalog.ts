@@ -31,6 +31,10 @@ export interface Project {
   docsUrl?: string
   videoUrl?: string
   media?: ProjectMedia[]
+  /** Shown in the CV PDF and /cv when true. New projects added in admin default to true. */
+  cvInclude?: boolean
+  /** One or two CV-style sentences, written by the AI on save and editable in admin. */
+  cvSummary?: string
 }
 
 /**
@@ -53,6 +57,8 @@ export function splitProjectMedia(project: Pick<Project, 'image' | 'media'>): {
 export const defaultProjects: Project[] = [
   {
     id: 'smart-cooking-oil-dispenser',
+    cvInclude: true,
+    cvSummary: 'Working prototype that dispenses oil by amount paid or by volume. Firmware handles flow-sensor measurement, keypad and LCD operation, operator sales tracking and recovery after power loss (NVS). It sends telemetry over GSM to a web management dashboard.',
     title: 'Smart Cooking Oil Dispenser',
     purpose: 'Automated pay-by-amount or pay-by-volume dispensing with operator accountability and cloud telemetry',
     image: '/images/projects/cooking-oil-prototype.webp',
@@ -99,6 +105,8 @@ export const defaultProjects: Project[] = [
   },
   {
     id: 'smart-walking-stick',
+    cvInclude: true,
+    cvSummary: 'Assistive navigation for visually impaired users, designed and built alone. A camera-equipped stick with ultrasonic sensors links to a smartphone that runs AI in two tiers: fast on-device detection, with cloud AI for scene description. It gives directional guidance through a wireless headset rather than simple proximity beeps.',
     title: 'AI Smart Walking Stick',
     purpose: 'AI-assisted navigation system for visually impaired users using a camera-equipped stick, sensors, smartphone AI and headset guidance',
     image: '/images/projects/walking-stick-sensor-prototype.webp',
@@ -199,6 +207,8 @@ export const defaultProjects: Project[] = [
   },
   {
     id: 'industrial-powder-measuring-system',
+    cvInclude: true,
+    cvSummary: 'Fully offline ESP32 automation line: detects a container, levels the powder by vibration, measures it and sorts it as accepted or rejected with a servo. It has automatic and manual modes, session counters and CSV history, controlled from a browser page served by the ESP32.',
     title: 'Industrial Powder Measuring & Sorting System',
     purpose: 'Offline ESP32 automation for product presence detection, powder leveling, measurement and accept/reject sorting',
     image: '',
@@ -237,6 +247,8 @@ export const defaultProjects: Project[] = [
     // Evidence: github.com/cath365/STEMBuild- (README, docs/MVP_VALIDATION.md)
     // and the live deployment. Limits below are the project's own documented ones.
     id: 'stembuild',
+    cvInclude: true,
+    cvSummary: 'Ed-tech platform that measures practical STEM skill through hardware tasks, submitted evidence and teacher-scored rubrics, with an in-browser Arduino simulator (avr8js) and an AI coach. Built alone as an MVP and checked with type-checking, linting, unit tests, a browser workflow test and a production build. Not yet piloted with a school.',
     title: 'STEMBuild: Robotics & IoT Learning Platform',
     purpose: 'Education-technology MVP that measures practical STEM skills through hardware tasks, evidence and teacher-scored rubrics, not just quiz completion',
     image: '/images/projects/stembuild-home.webp',
@@ -273,6 +285,8 @@ export const defaultProjects: Project[] = [
   },
   {
     id: 'aquawatch-nrw',
+    cvInclude: true,
+    cvSummary: 'Architecture for measuring non-revenue water per district metered area, using flow and pressure sensing, night-flow analysis and leak prioritisation in a dashboard.',
     title: 'AI Water Leak Detection R&D (AquaWatch NRW)',
     purpose: 'Water-loss monitoring architecture for DMA-based non-revenue-water analysis and leak prioritisation',
     image: '',

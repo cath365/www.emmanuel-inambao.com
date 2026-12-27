@@ -46,9 +46,11 @@ export default function CVClient() {
   const { skillCategories } = useSkills()
   const { programs: institutionalPrograms } = useInstitutionalPrograms()
 
-  const selectedProjects = selectedProjectIds
-    .map(id => projects.find(project => project.id === id))
-    .filter(Boolean)
+  // Projects marked "Show on my CV" in admin, in portfolio order (same as the CV PDF).
+  const cvProjects = projects.filter(project => project.cvInclude)
+  const selectedProjects = cvProjects.length
+    ? cvProjects
+    : selectedProjectIds.map(id => projects.find(project => project.id === id)).filter(Boolean)
 
   return (
     <main className="min-h-screen bg-[#F3F0E9] pb-16 pt-24 text-[#293442] dark:bg-dark-950 dark:text-dark-100 print:bg-white print:pb-0 print:pt-0">
@@ -185,7 +187,7 @@ export default function CVClient() {
                     <h3 className="mt-2 font-semibold text-[#10243E] dark:text-white">{project.title}</h3>
                     <p className="mt-1 text-xs font-medium text-[#526E8A] dark:text-primary-300">Role: {project.role || 'Role to confirm'}</p>
                     {project.contribution && <p className="mt-1 text-xs text-[#7A8491] dark:text-dark-500">Contribution: {project.contribution}</p>}
-                    <p className="mt-2 text-xs leading-5 text-[#5D6875] dark:text-dark-400">{project.purpose}</p>
+                    <p className="mt-2 text-xs leading-5 text-[#5D6875] dark:text-dark-400">{project.cvSummary || project.purpose}</p>
                     <p className="mt-2 text-[11px] leading-5 text-[#667384] dark:text-dark-500">{project.techStack.slice(0, 8).join(' · ')}</p>
                   </article>
                 ))}
