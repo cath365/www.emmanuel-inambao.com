@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
-import { AGENT_IDLE_MS, STOP_COMMAND, isEchoOf, startMicLevel, voiceActivity, voiceWords } from '@/lib/voice-activity'
+import { AGENT_IDLE_MS, STOP_COMMAND, isEchoOf, isPhone, recognitionLanguage, startMicLevel, voiceActivity, voiceWords } from '@/lib/voice-activity'
 
 // The 3D skill globe that moves with the voice. Loaded only when voice is used.
 const VoiceGlobe = dynamic(() => import('@/components/ui/SkillGlobe'), { ssr: false })
@@ -264,6 +264,9 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
   const lastHeardRef = useRef(0)
   const sessionIdRef = useRef(0)
   const quickEndsRef = useRef(0)
+  const unheardRef = useRef(0)
+  // The speaking flag can stay set if a browser never reports the end of speech.
+  const aiIsSpeaking = () => speakingRef.current && typeof window !== 'undefined' && 'speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)
   // Each send gets a number; an answer that arrives after a newer question is dropped.
   const sendGenRef = useRef(0)
   const isTypingRef = useRef(false)
@@ -414,32 +417,72 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     const Recognition = speechRecognitionCtor()
     if (!Recognition) return false
     const recognition = new Recognition()
-    recognition.lang = navigator.language?.toLowerCase().startsWith('en') ? navigator.language : 'en-US'
+    recognition.lang = recognitionLanguage()
     recognition.interimResults = true
-    recognition.continuous = false
+    // On computers one session stays open and each finished sentence is sent, so no words are
+    // lost while a new session starts. Phones handle that badly: there each sentence gets its
+    // own session.
+    const continuous = !isPhone()
+    recognition.continuous = continuous
     const session = ++sessionIdRef.current
     const startedAt = Date.now()
     let heard = ''
+    let consumed = 0 // results already handled (continuous sessions)
+    let spoke = false
     // While the AI talks (and just after), the mic can pick up its voice from the speakers.
-    const echoGuard = () => speakingRef.current || Date.now() - speechEndedAtRef.current < 1500
+    const echoGuard = () => aiIsSpeaking() || Date.now() - speechEndedAtRef.current < 1500
     const fromVisitor = (text: string) => !(echoGuard() && isEchoOf(text, spokenTextRef.current))
+    // A finished sentence from the visitor: "stop" only silences the AI; anything else is a
+    // question, and a new question replaces one the AI is still working on.
+    const finish = (raw: string) => {
+      const text = raw.trim()
+      if (!text || !fromVisitor(text)) return false
+      stopSpeaking()
+      setInput('')
+      lastHeardRef.current = Date.now()
+      if (!STOP_COMMAND.test(text)) handleSendRef.current(text, { interrupt: true })
+      return true
+    }
 
     recognition.onresult = event => {
       if (session !== sessionIdRef.current) return
       let text = ''
-      for (let i = 0; i < event.results.length; i++) text += event.results[i][0].transcript
+      let allFinal = true
+      for (let i = consumed; i < event.results.length; i++) {
+        text += event.results[i][0].transcript
+        if (!event.results[i].isFinal) allFinal = false
+      }
       heard = text
+      if (continuous && allFinal && text.trim()) {
+        consumed = event.results.length
+        heard = ''
+        if (finish(text)) spoke = true
+        return
+      }
       if (!fromVisitor(text)) return
       // One stray word is not enough to cut the AI off; a phrase or "stop" is.
-      if (speakingRef.current && voiceWords(text).length < 2 && !STOP_COMMAND.test(text.trim())) return
+      if (aiIsSpeaking() && voiceWords(text).length < 2 && !STOP_COMMAND.test(text.trim())) return
       lastHeardRef.current = Date.now()
+      unheardRef.current = 0
+      setMicError('')
+      voiceActivity.level = Math.min(1, voiceActivity.level + 0.5) // the globe reacts to each word heard
       if (speakingRef.current) stopSpeaking() // the visitor started talking: the AI goes quiet
       setInput(text) // the words appear in the box while the visitor speaks
     }
 
     recognition.onerror = event => {
       if (session !== sessionIdRef.current) return
-      if (event.error === 'no-speech' || event.error === 'aborted') return // voice chat just listens again
+      if (event.error === 'aborted') return
+      if (event.error === 'no-speech') {
+        // Voice chat just listens again, but after about 20 seconds of hearing nothing, say so.
+        unheardRef.current++
+        if (unheardRef.current === 3) setMicError("I can't hear you yet. Check that your microphone is on and not used by another app, then speak again, or type your message.")
+        return
+      }
+      if (event.error === 'language-not-supported') {
+        endVoiceChat('Voice input is not available for your language in this browser. Please type your message.')
+        return
+      }
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         endVoiceChat(first
           ? 'Microphone access is blocked. Allow it in your browser settings, or type your message.'
@@ -454,23 +497,14 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     recognition.onend = () => {
       if (session !== sessionIdRef.current) return
       recognitionRef.current = null
-      const text = heard.trim()
-      const visitorSpoke = Boolean(text) && fromVisitor(text)
-      if (visitorSpoke) {
-        stopSpeaking()
-        setInput('')
-        lastHeardRef.current = Date.now()
-        // "Stop" only silences the AI. Anything else is a question, and a new question
-        // replaces one the AI is still working on.
-        if (!STOP_COMMAND.test(text)) handleSendRef.current(text, { interrupt: true })
-      }
+      const visitorSpoke = finish(heard) || spoke
       if (!listeningRef.current) return
       quickEndsRef.current = Date.now() - startedAt < 400 ? quickEndsRef.current + 1 : 0
       if (quickEndsRef.current >= 5) {
         endVoiceChat('Voice input stopped. Tap the mic to try again, or type your message.')
         return
       }
-      if (!visitorSpoke && !speakingRef.current && !isTypingRef.current && Date.now() - lastHeardRef.current > AGENT_IDLE_MS) {
+      if (!visitorSpoke && !aiIsSpeaking() && !isTypingRef.current && Date.now() - lastHeardRef.current > AGENT_IDLE_MS) {
         endVoiceChat('Voice chat ended after a minute of quiet. Tap the mic to talk again.')
         return
       }
@@ -507,7 +541,11 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       endVoiceChat('Voice input could not start. Please type your message.')
       return
     }
-    // Measure the visitor's loudness so the globe follows their voice.
+    // Measure the visitor's loudness so the globe follows their voice. Phones often give the
+    // microphone to one user only, and speech recognition must get it, so there the globe
+    // follows the words heard instead.
+    unheardRef.current = 0
+    if (isPhone()) return
     void startMicLevel().then(stop => {
       if (listeningRef.current) micStopRef.current = stop
       else stop()

@@ -35,3 +35,12 @@ test('stop commands only silence the AI', () => {
   for (const text of ['stop', 'Stop.', 'okay stop', 'wait', 'hold on']) assert.equal(STOP_COMMAND.test(text), true, text)
   assert.equal(STOP_COMMAND.test('stop the project quote and tell me about IoT'), false)
 })
+
+test('voice input uses a language the speech service accepts', () => {
+  const { recognitionLanguage } = load('src/lib/voice-activity.ts')
+  assert.equal(recognitionLanguage('en-GB'), 'en-GB')
+  assert.equal(recognitionLanguage('en-za'), 'en-ZA')
+  assert.equal(recognitionLanguage('en-ZM'), 'en-US')
+  assert.equal(recognitionLanguage('en'), 'en-US')
+  assert.equal(recognitionLanguage(''), 'en-US')
+})

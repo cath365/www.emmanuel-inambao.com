@@ -86,8 +86,10 @@ function Globe({ skills, reactive = false, calm = false }: { skills: GlobeSkill[
     // How strongly the globe moves right now, from the voice state.
     const voice = voiceActivity
     let target = 0
-    if (voice.mode === 'listening') target = 0.06 + voice.level
-    else if (voice.mode === 'speaking') {
+    if (voice.mode === 'listening') {
+      target = 0.06 + voice.level
+      voice.level *= Math.pow(0.25, delta) // a word's pulse fades; the live mic level is re-set every frame
+    } else if (voice.mode === 'speaking') {
       target = 0.22 + 0.14 * Math.abs(Math.sin(t * 7.3) * Math.sin(t * 2.9)) + voice.kick
       voice.kick *= Math.pow(0.015, delta) // each word's pulse fades in about a second
     } else if (voice.mode === 'thinking') target = 0.12 + 0.08 * Math.sin(t * 2.4)

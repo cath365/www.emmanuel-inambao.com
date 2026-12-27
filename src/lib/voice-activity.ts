@@ -73,3 +73,17 @@ export function isEchoOf(heard: string, spoken: string) {
   for (let i = 0; i + 2 < h.length; i++) if (s.includes(' ' + h.slice(i, i + 3).join(' ') + ' ')) hits++
   return hits / (h.length - 2) >= 0.5
 }
+
+// Languages Chrome's speech service accepts reliably; other English variants (such as en-ZM)
+// fall back to US English.
+const RECOGNITION_LANGUAGES = ['en-US', 'en-GB', 'en-AU', 'en-CA', 'en-IN', 'en-IE', 'en-NZ', 'en-ZA', 'en-KE', 'en-NG', 'en-PH']
+export function recognitionLanguage(preferred = typeof navigator === 'undefined' ? '' : navigator.language || '') {
+  const match = RECOGNITION_LANGUAGES.find(code => code.toLowerCase() === preferred.toLowerCase())
+  return match || 'en-US'
+}
+
+export function isPhone() {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent || ''
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+}
