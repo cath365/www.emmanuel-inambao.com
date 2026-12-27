@@ -5,6 +5,7 @@ import { submitPortfolioForm } from '@/lib/submit-form'
 import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
+import { useRouter } from 'next/navigation'
 import { useProfile } from '@/lib/profile'
 import { useServices } from '@/lib/services'
 import { useProjects } from '@/lib/projects'
@@ -17,9 +18,32 @@ interface Message {
   options?: string[]
 }
 
+const WELCOME_MESSAGE: Message = {
+  role: 'assistant',
+  content: "Hi! 👋 I'm Emmanuel's AI client assistant. I can explain what Emmanuel builds, discuss your project idea, show relevant work, answer technical questions, and prepare a professional project quotation using fixed pricing rules.\n\nWhat would you like to do?",
+  options: ['Get AI quotation', 'What can Emmanuel build?', 'See projects', '📩 Send inquiry'],
+}
+
+// The conversation is kept in sessionStorage so a visitor who follows a link and
+// comes back (or reloads) continues the same chat. It lives only in this browser
+// tab and is gone when the tab is closed.
+const CHAT_STORAGE_KEY = 'portfolio-chat-v1'
+const MAX_STORED_MESSAGES = 60
+
+function isMessage(value: unknown): value is Message {
+  if (!value || typeof value !== 'object') return false
+  const m = value as Record<string, unknown>
+  return (
+    (m.role === 'user' || m.role === 'assistant') &&
+    typeof m.content === 'string' &&
+    (m.options === undefined || (Array.isArray(m.options) && m.options.every(o => typeof o === 'string')))
+  )
+}
+
 // Renders the assistant's [label](url) references as links. Only site-relative paths and
 // https URLs become links; everything else stays plain text (no HTML is injected).
-function MessageText({ content }: { content: string }) {
+// Site links navigate inside the app (no page reload), so the chat stays mounted.
+function MessageText({ content, onInternalLink }: { content: string; onInternalLink?: (href: string) => void }) {
   const parts: React.ReactNode[] = []
   const pattern = /\[([^\]\n]{1,120})\]\(((?:\/|https:\/\/)[^\s)]{0,300})\)/g
   let last = 0
@@ -33,6 +57,12 @@ function MessageText({ content }: { content: string }) {
         key={match.index}
         href={href}
         {...(external ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+        onClick={event => {
+          // Let ctrl/cmd/shift/middle-click open a new tab as usual.
+          if (external || !onInternalLink || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return
+          event.preventDefault()
+          onInternalLink(href)
+        }}
         className="underline text-blue-600 dark:text-blue-300 hover:text-blue-800"
       >
         {label}
@@ -124,14 +154,9 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     .map((p, i) => `${i + 1}. ${p}`)
     .join('\n')
 
+  const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
-  const [messages, setMessages] = useState<Message[]>([
-    {
-      role: 'assistant',
-      content: "Hi! 👋 I'm Emmanuel's AI client assistant. I can explain what Emmanuel builds, discuss your project idea, show relevant work, answer technical questions, and prepare a professional project quotation using fixed pricing rules.\n\nWhat would you like to do?",
-      options: ['Get AI quotation', 'What can Emmanuel build?', 'See projects', '📩 Send inquiry'],
-    },
-  ])
+  const [messages, setMessages] = useState<Message[]>([WELCOME_MESSAGE])
   const [input, setInput] = useState('')
   const [isTyping, setIsTyping] = useState(false)
   const [activeProjectId, setActiveProjectId] = useState<string | null>(null)
@@ -146,6 +171,60 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     data: { name: '', email: '', service: '', details: '' }
   })
   const messagesEndRef = useRef<HTMLDivElement>(null)
+  const restoredRef = useRef(false)
+
+  // Restore the conversation saved earlier in this tab.
+  useEffect(() => {
+    try {
+      const raw = sessionStorage.getItem(CHAT_STORAGE_KEY)
+      if (raw) {
+        const saved = JSON.parse(raw)
+        if (Array.isArray(saved?.messages) && saved.messages.length && saved.messages.every(isMessage)) {
+          setMessages(saved.messages)
+          if (typeof saved.isOpen === 'boolean') setIsOpen(saved.isOpen)
+          if (typeof saved.activeProjectId === 'string' || saved.activeProjectId === null) setActiveProjectId(saved.activeProjectId)
+          if (saved.booking && typeof saved.booking.active === 'boolean' && saved.booking.data) setBooking(saved.booking)
+          if (saved.lead && typeof saved.lead.active === 'boolean' && saved.lead.data) setLead(saved.lead)
+        }
+      }
+    } catch {
+      // Unreadable or blocked storage: start a fresh chat.
+    }
+    restoredRef.current = true
+  }, [])
+
+  // Save after every change, once the restore above has run.
+  useEffect(() => {
+    if (!restoredRef.current) return
+    try {
+      sessionStorage.setItem(
+        CHAT_STORAGE_KEY,
+        JSON.stringify({ messages: messages.slice(-MAX_STORED_MESSAGES), isOpen, activeProjectId, booking, lead })
+      )
+    } catch {
+      // Storage full or disabled: the chat still works for this page.
+    }
+  }, [messages, isOpen, activeProjectId, booking, lead])
+
+  // Site links open inside the app so the chat keeps running. On small screens the
+  // panel closes so the page is visible; reopening the bubble shows the same chat.
+  const openInternalLink = (href: string) => {
+    router.push(href)
+    if (window.innerWidth < 640) setIsOpen(false)
+  }
+
+  const startNewChat = () => {
+    setMessages([WELCOME_MESSAGE])
+    setActiveProjectId(null)
+    resetBookingFlow()
+    resetLeadFlow()
+    setInput('')
+    try {
+      sessionStorage.removeItem(CHAT_STORAGE_KEY)
+    } catch {
+      // ignore
+    }
+  }
 
   const trackEvent = (page: string, referrer: string) => {
     let sessionId = sessionStorage.getItem('_vsid')
@@ -708,7 +787,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
 
   const handleOptionClick = (option: string) => {
     if (option === 'Get AI quotation') {
-      window.location.href = '/start-project'
+      openInternalLink('/start-project')
       return
     }
     handleSend(option)
@@ -794,10 +873,21 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                     <div className="w-full h-full flex items-center justify-center font-semibold">E</div>
                   )}
                 </div>
-                <div>
+                <div className="min-w-0 flex-1">
                   <h3 className="font-semibold">AI Client Assistant</h3>
                   <p className="text-xs text-white/80">Projects • Services • Quotations</p>
                 </div>
+                {messages.length > 1 && (
+                  <button
+                    type="button"
+                    onClick={startNewChat}
+                    disabled={isTyping}
+                    className="shrink-0 rounded-full border border-white/30 px-3 py-1 text-xs font-medium text-white hover:bg-white/15 disabled:opacity-50"
+                    title="Clear this conversation and start again"
+                  >
+                    New chat
+                  </button>
+                )}
               </div>
             </div>
 
@@ -828,7 +918,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                           : 'bg-gray-100 dark:bg-gray-700 text-gray-800 dark:text-gray-200 rounded-bl-none'
                       }`}
                     >
-                      <MessageText content={message.content} />
+                      <MessageText content={message.content} onInternalLink={openInternalLink} />
                     </div>
 
                     {message.role === 'assistant' && message.options && index === messages.length - 1 && !isTyping && (
