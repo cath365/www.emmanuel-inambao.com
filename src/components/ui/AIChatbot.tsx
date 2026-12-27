@@ -18,6 +18,71 @@ interface Message {
   options?: string[]
 }
 
+// --- Voice: speech-to-text (Web Speech API) and spoken replies (speechSynthesis).
+// Both are built into the browser and free. Speech recognition is available in
+// Chrome, Edge and Safari (not Firefox); the mic button is hidden where it is not.
+interface SpeechRecognitionResultLike { isFinal: boolean; 0: { transcript: string } }
+interface SpeechRecognitionEventLike { resultIndex: number; results: ArrayLike<SpeechRecognitionResultLike> }
+interface SpeechRecognitionLike {
+  lang: string
+  interimResults: boolean
+  continuous: boolean
+  onresult: ((event: SpeechRecognitionEventLike) => void) | null
+  onerror: ((event: { error: string }) => void) | null
+  onend: (() => void) | null
+  start: () => void
+  stop: () => void
+  abort: () => void
+}
+type SpeechRecognitionCtor = new () => SpeechRecognitionLike
+
+function speechRecognitionCtor(): SpeechRecognitionCtor | null {
+  if (typeof window === 'undefined') return null
+  const w = window as unknown as { SpeechRecognition?: SpeechRecognitionCtor; webkitSpeechRecognition?: SpeechRecognitionCtor }
+  return w.SpeechRecognition || w.webkitSpeechRecognition || null
+}
+
+// The most natural-sounding English voice the browser offers.
+const PREFERRED_VOICES = [/natural/i, /neural/i, /google uk english female/i, /google us english/i, /samantha|karen|serena|moira|tessa/i, /microsoft (aria|jenny|libby|sonia|zira)/i]
+
+function pickVoice(): SpeechSynthesisVoice | null {
+  const voices = window.speechSynthesis.getVoices().filter(voice => /^en(-|_|$)/i.test(voice.lang))
+  for (const pattern of PREFERRED_VOICES) {
+    const match = voices.find(voice => pattern.test(voice.name))
+    if (match) return match
+  }
+  return voices.find(voice => voice.default) || voices[0] || null
+}
+
+/** Text to read aloud: link labels instead of URLs, no emoji or list symbols. */
+function speakableText(content: string) {
+  return content
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, '$1')
+    .replace(/https?:\/\/\S+/g, '')
+    .replace(/[\uD83C-\uDBFF][\uDC00-\uDFFF]|[\u2600-\u27BF]|[\uFE0F\u200D]/g, '') // emoji
+    .replace(/^\s*(?:[•*-]|\d+\.)\s+/gm, '')
+    .replace(/\s*\n+\s*/g, '. ')
+    .replace(/\.(\s*\.)+/g, '.')
+    .replace(/\s{2,}/g, ' ')
+    .trim()
+}
+
+/** Splits into short pieces: Chrome stops reading long utterances after about 15 seconds. */
+function speechChunks(text: string) {
+  const sentences = text.match(/[^.!?]+[.!?]*/g) || [text]
+  const chunks: string[] = []
+  let current = ''
+  for (const sentence of sentences) {
+    if ((current + sentence).length > 180 && current) {
+      chunks.push(current.trim())
+      current = ''
+    }
+    current += sentence
+  }
+  if (current.trim()) chunks.push(current.trim())
+  return chunks
+}
+
 const WELCOME_MESSAGE: Message = {
   role: 'assistant',
   content: "Hi! 👋 I'm Emmanuel's AI client assistant. I can explain what Emmanuel builds, discuss your project idea, show relevant work, answer technical questions, and prepare a professional project quotation using fixed pricing rules.\n\nWhat would you like to do?",
@@ -173,6 +238,18 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
   const messagesEndRef = useRef<HTMLDivElement>(null)
   const restoredRef = useRef(false)
 
+  const [voiceReplies, setVoiceReplies] = useState(false)
+  const [listening, setListening] = useState(false)
+  const [speaking, setSpeaking] = useState(false)
+  const [micError, setMicError] = useState('')
+  const [canListen, setCanListen] = useState(false)
+  const [canSpeak, setCanSpeak] = useState(false)
+  const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
+  const transcriptRef = useRef('')
+  // Messages already handled by the voice: older ones are never read aloud.
+  const spokenCountRef = useRef(1)
+  const handleSendRef = useRef<(text?: string) => void>(() => {})
+
   // Restore the conversation saved earlier in this tab.
   useEffect(() => {
     try {
@@ -181,6 +258,8 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
         const saved = JSON.parse(raw)
         if (Array.isArray(saved?.messages) && saved.messages.length && saved.messages.every(isMessage)) {
           setMessages(saved.messages)
+          spokenCountRef.current = saved.messages.length
+          if (typeof saved.voiceReplies === 'boolean') setVoiceReplies(saved.voiceReplies)
           if (typeof saved.isOpen === 'boolean') setIsOpen(saved.isOpen)
           if (typeof saved.activeProjectId === 'string' || saved.activeProjectId === null) setActiveProjectId(saved.activeProjectId)
           if (saved.booking && typeof saved.booking.active === 'boolean' && saved.booking.data) setBooking(saved.booking)
@@ -199,12 +278,139 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     try {
       sessionStorage.setItem(
         CHAT_STORAGE_KEY,
-        JSON.stringify({ messages: messages.slice(-MAX_STORED_MESSAGES), isOpen, activeProjectId, booking, lead })
+        JSON.stringify({ messages: messages.slice(-MAX_STORED_MESSAGES), isOpen, activeProjectId, booking, lead, voiceReplies })
       )
     } catch {
       // Storage full or disabled: the chat still works for this page.
     }
-  }, [messages, isOpen, activeProjectId, booking, lead])
+  }, [messages, isOpen, activeProjectId, booking, lead, voiceReplies])
+
+  // --- Voice
+  useEffect(() => {
+    setCanListen(Boolean(speechRecognitionCtor()))
+    setCanSpeak(typeof window !== 'undefined' && 'speechSynthesis' in window)
+    // Voices load asynchronously in Chrome; asking once starts the load.
+    if ('speechSynthesis' in window) window.speechSynthesis.getVoices()
+    return () => {
+      recognitionRef.current?.abort()
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+    }
+  }, [])
+
+  const stopSpeaking = () => {
+    if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
+    setSpeaking(false)
+  }
+
+  const speak = (content: string) => {
+    if (!('speechSynthesis' in window)) return
+    const synth = window.speechSynthesis
+    synth.cancel()
+    const chunks = speechChunks(speakableText(content))
+    if (!chunks.length) return
+    const voice = pickVoice()
+    chunks.forEach((chunk, index) => {
+      const utterance = new SpeechSynthesisUtterance(chunk)
+      if (voice) {
+        utterance.voice = voice
+        utterance.lang = voice.lang
+      }
+      utterance.rate = 0.95 // a little slower than normal: calm and clear
+      utterance.pitch = 1
+      if (index === 0) utterance.onstart = () => setSpeaking(true)
+      if (index === chunks.length - 1) {
+        utterance.onend = () => setSpeaking(false)
+        utterance.onerror = () => setSpeaking(false)
+      }
+      synth.speak(utterance)
+    })
+  }
+
+  // Read each new assistant reply aloud while voice replies are on.
+  useEffect(() => {
+    // "New chat" resets the count itself; the restore on page load raises it, so old
+    // replies are never read again.
+    if (messages.length <= spokenCountRef.current) return
+    const fresh = messages.slice(spokenCountRef.current)
+    spokenCountRef.current = messages.length
+    const reply = [...fresh].reverse().find(message => message.role === 'assistant')
+    if (voiceReplies && reply) speak(reply.content)
+    // speak only depends on browser APIs
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [messages, voiceReplies])
+
+  // Mobile Safari only lets speech start from a tap; a silent utterance during the tap unlocks it.
+  const unlockSpeech = () => {
+    if ('speechSynthesis' in window) {
+      const silent = new SpeechSynthesisUtterance(' ')
+      silent.volume = 0
+      window.speechSynthesis.speak(silent)
+    }
+  }
+
+  const toggleVoiceReplies = () => {
+    if (voiceReplies) {
+      stopSpeaking()
+      setVoiceReplies(false)
+    } else {
+      unlockSpeech()
+      setVoiceReplies(true)
+    }
+  }
+
+  const startListening = () => {
+    const Recognition = speechRecognitionCtor()
+    if (!Recognition || isTyping) return
+    stopSpeaking()
+    unlockSpeech()
+    setMicError('')
+    const recognition = new Recognition()
+    recognition.lang = navigator.language?.toLowerCase().startsWith('en') ? navigator.language : 'en-US'
+    recognition.interimResults = true
+    recognition.continuous = false
+    transcriptRef.current = ''
+    recognition.onresult = event => {
+      let text = ''
+      for (let i = 0; i < event.results.length; i++) text += event.results[i][0].transcript
+      transcriptRef.current = text
+      setInput(text) // the words appear in the box while the visitor speaks
+    }
+    recognition.onerror = event => {
+      if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
+        setMicError('Microphone access is blocked. Allow it in your browser settings, or type your message.')
+      } else if (event.error === 'no-speech') {
+        setMicError("I didn't hear anything. Tap the mic and try again.")
+      } else if (event.error !== 'aborted') {
+        setMicError('Voice input stopped. You can try again or type your message.')
+      }
+    }
+    recognition.onend = () => {
+      setListening(false)
+      recognitionRef.current = null
+      const text = transcriptRef.current.trim()
+      transcriptRef.current = ''
+      if (text) {
+        setVoiceReplies(true) // someone who speaks gets spoken answers
+        handleSendRef.current(text)
+      }
+    }
+    recognitionRef.current = recognition
+    try {
+      recognition.start()
+      setListening(true)
+    } catch {
+      setMicError('Voice input could not start. Please type your message.')
+    }
+  }
+
+  const stopListening = () => recognitionRef.current?.stop()
+
+  useEffect(() => {
+    if (!isOpen) {
+      recognitionRef.current?.abort()
+      stopSpeaking()
+    }
+  }, [isOpen])
 
   // Site links open inside the app so the chat keeps running. On small screens the
   // panel closes so the page is visible; reopening the bubble shows the same chat.
@@ -214,6 +420,8 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
   }
 
   const startNewChat = () => {
+    stopSpeaking()
+    spokenCountRef.current = 1
     setMessages([WELCOME_MESSAGE])
     setActiveProjectId(null)
     resetBookingFlow()
@@ -785,6 +993,8 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     setIsTyping(false)
   }
 
+  handleSendRef.current = handleSend
+
   const handleOptionClick = (option: string) => {
     if (option === 'Get AI quotation') {
       openInternalLink('/start-project')
@@ -875,8 +1085,28 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                 </div>
                 <div className="min-w-0 flex-1">
                   <h3 className="font-semibold">AI Client Assistant</h3>
-                  <p className="text-xs text-white/80">Projects • Services • Quotations</p>
+                  <p className="truncate text-xs text-white/80">Projects • Services • Quotations</p>
                 </div>
+                {canSpeak && (
+                  <button
+                    type="button"
+                    onClick={toggleVoiceReplies}
+                    aria-pressed={voiceReplies}
+                    aria-label={voiceReplies ? 'Turn off spoken replies' : 'Read replies aloud'}
+                    title={voiceReplies ? 'Spoken replies are on. Click to mute.' : 'Read replies aloud'}
+                    className={`shrink-0 rounded-full border p-1.5 transition-colors ${voiceReplies ? 'border-white bg-white/25' : 'border-white/30 hover:bg-white/15'}`}
+                  >
+                    {voiceReplies ? (
+                      <svg className={`h-4 w-4 ${speaking ? 'animate-pulse' : ''}`} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M11 5L6 9H3v6h3l5 4V5zM15.5 8.5a5 5 0 010 7M18.5 5.5a9 9 0 010 13" />
+                      </svg>
+                    ) : (
+                      <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                        <path strokeLinecap="round" strokeLinejoin="round" d="M11 5L6 9H3v6h3l5 4V5zM16 9l5 6M21 9l-5 6" />
+                      </svg>
+                    )}
+                  </button>
+                )}
                 {messages.length > 1 && (
                   <button
                     type="button"
@@ -971,6 +1201,11 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
               <form 
                 onSubmit={(e) => {
                   e.preventDefault()
+                  if (listening) {
+                    // Send what is in the box once; the recogniser must not send it again.
+                    transcriptRef.current = ''
+                    recognitionRef.current?.abort()
+                  }
                   handleSend()
                 }}
                 className="flex gap-2"
@@ -979,10 +1214,29 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder={booking.active || lead.active ? "Type your answer..." : "Ask about a project or your idea..."}
-                  className="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-700 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 dark:text-gray-200"
+                  placeholder={listening ? 'Listening… speak now' : booking.active || lead.active ? "Type your answer..." : "Ask about a project or your idea..."}
+                  className="min-w-0 flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-700 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 dark:text-gray-200"
                   disabled={isTyping}
+                  readOnly={listening}
                 />
+                {canListen && (
+                  <button
+                    type="button"
+                    onClick={listening ? stopListening : startListening}
+                    disabled={isTyping}
+                    aria-pressed={listening}
+                    aria-label={listening ? 'Stop listening and send' : 'Speak your message'}
+                    title={listening ? 'Stop and send' : 'Speak instead of typing'}
+                    className={`relative w-10 h-10 shrink-0 rounded-full flex items-center justify-center transition-colors disabled:opacity-50 ${
+                      listening ? 'bg-red-500 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'
+                    }`}
+                  >
+                    {listening && <span className="absolute inset-0 rounded-full bg-red-500/60 animate-ping" aria-hidden="true" />}
+                    <svg className="relative w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2} aria-hidden="true">
+                      <path strokeLinecap="round" strokeLinejoin="round" d="M12 15a3 3 0 003-3V6a3 3 0 10-6 0v6a3 3 0 003 3zM19 11a7 7 0 01-14 0M12 18v3" />
+                    </svg>
+                  </button>
+                )}
                 <motion.button
                   type="submit"
                   disabled={!input.trim() || isTyping}
@@ -995,6 +1249,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                   </svg>
                 </motion.button>
               </form>
+              {micError && <p className="mt-2 text-xs text-red-600 dark:text-red-300" role="alert">{micError}</p>}
             </div>
           </motion.div>
         )}
