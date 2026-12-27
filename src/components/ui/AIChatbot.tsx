@@ -6,6 +6,11 @@ import { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
+import dynamic from 'next/dynamic'
+import { startMicLevel, voiceActivity } from '@/lib/voice-activity'
+
+// The 3D skill globe that moves with the voice. Loaded only when voice is used.
+const VoiceGlobe = dynamic(() => import('@/components/ui/SkillGlobe'), { ssr: false })
 import { useProfile } from '@/lib/profile'
 import { useServices } from '@/lib/services'
 import { useProjects } from '@/lib/projects'
@@ -249,6 +254,9 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
   // Messages already handled by the voice: older ones are never read aloud.
   const spokenCountRef = useRef(1)
   const handleSendRef = useRef<(text?: string) => void>(() => {})
+  const listeningRef = useRef(false)
+  const micStopRef = useRef<(() => void) | null>(null)
+  const [showVoiceGlobe, setShowVoiceGlobe] = useState(false)
 
   // Restore the conversation saved earlier in this tab.
   useEffect(() => {
@@ -293,13 +301,16 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     if ('speechSynthesis' in window) window.speechSynthesis.getVoices()
     return () => {
       recognitionRef.current?.abort()
+      micStopRef.current?.()
       if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+      voiceActivity.mode = 'idle'
     }
   }, [])
 
   const stopSpeaking = () => {
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
     setSpeaking(false)
+    if (voiceActivity.mode === 'speaking') voiceActivity.mode = 'idle'
   }
 
   const speak = (content: string) => {
@@ -317,10 +328,24 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       }
       utterance.rate = 0.95 // a little slower than normal: calm and clear
       utterance.pitch = 1
-      if (index === 0) utterance.onstart = () => setSpeaking(true)
+      if (index === 0) {
+        utterance.onstart = () => {
+          setSpeaking(true)
+          voiceActivity.mode = 'speaking'
+          voiceActivity.kick = 0.6
+        }
+      }
+      // Each spoken word makes the globe pulse (the browser does not expose the voice's audio).
+      utterance.onboundary = () => {
+        voiceActivity.kick = Math.min(0.9, voiceActivity.kick + 0.55)
+      }
       if (index === chunks.length - 1) {
-        utterance.onend = () => setSpeaking(false)
-        utterance.onerror = () => setSpeaking(false)
+        const done = () => {
+          setSpeaking(false)
+          if (voiceActivity.mode === 'speaking') voiceActivity.mode = 'idle'
+        }
+        utterance.onend = done
+        utterance.onerror = done
       }
       synth.speak(utterance)
     })
@@ -387,8 +412,12 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     recognition.onend = () => {
       setListening(false)
       recognitionRef.current = null
+      listeningRef.current = false
+      micStopRef.current?.()
+      micStopRef.current = null
       const text = transcriptRef.current.trim()
       transcriptRef.current = ''
+      voiceActivity.mode = text ? 'thinking' : 'idle'
       if (text) {
         setVoiceReplies(true) // someone who speaks gets spoken answers
         handleSendRef.current(text)
@@ -398,6 +427,13 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     try {
       recognition.start()
       setListening(true)
+      listeningRef.current = true
+      voiceActivity.mode = 'listening'
+      // Measure the visitor's loudness so the globe follows their voice.
+      void startMicLevel().then(stop => {
+        if (listeningRef.current) micStopRef.current = stop
+        else stop()
+      })
     } catch {
       setMicError('Voice input could not start. Please type your message.')
     }
@@ -411,6 +447,30 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       stopSpeaking()
     }
   }, [isOpen])
+
+  // Load the 3D globe code in the background once the chat is open on a voice-capable
+  // browser, so it appears as soon as someone taps the mic.
+  useEffect(() => {
+    if (isOpen && (canListen || canSpeak)) void import('@/components/ui/SkillGlobe')
+  }, [isOpen, canListen, canSpeak])
+
+  // While the AI prepares a spoken answer, the globe "breathes".
+  useEffect(() => {
+    if (isTyping && voiceReplies && voiceActivity.mode !== 'listening') voiceActivity.mode = 'thinking'
+    else if (!isTyping && voiceActivity.mode === 'thinking') voiceActivity.mode = 'idle'
+  }, [isTyping, voiceReplies])
+
+  // The voice globe shows during a voice conversation and lingers briefly between turns,
+  // so it does not flicker away while the AI moves from thinking to speaking.
+  const voiceActive = listening || speaking || (voiceReplies && isTyping)
+  useEffect(() => {
+    if (voiceActive) {
+      setShowVoiceGlobe(true)
+      return
+    }
+    const timer = window.setTimeout(() => setShowVoiceGlobe(false), 1800)
+    return () => window.clearTimeout(timer)
+  }, [voiceActive])
 
   // Site links open inside the app so the chat keeps running. On small screens the
   // panel closes so the page is visible; reopening the bubble shows the same chat.
@@ -1121,8 +1181,26 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
               </div>
             </div>
 
+            {/* Voice globe: the 3D skill globe moving with the visitor's or the AI's voice */}
+            <AnimatePresence initial={false}>
+              {showVoiceGlobe && (
+                <motion.div
+                  key="voice-globe"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 160, opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  className="relative overflow-hidden bg-gradient-to-b from-slate-950 to-slate-900"
+                >
+                  <VoiceGlobe categories={skillCategories} voice />
+                  <p className="pointer-events-none absolute bottom-2 left-0 right-0 text-center text-[11px] font-medium tracking-wide text-white/80" aria-live="polite">
+                    {listening ? 'Listening…' : speaking ? 'Speaking…' : isTyping ? 'Thinking…' : ''}
+                  </p>
+                </motion.div>
+              )}
+            </AnimatePresence>
+
             {/* Messages */}
-            <div className="h-[300px] sm:h-[350px] overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4">
+            <div className={`${showVoiceGlobe ? 'h-[220px] sm:h-[250px]' : 'h-[300px] sm:h-[350px]'} overflow-y-auto p-3 sm:p-4 space-y-3 sm:space-y-4 transition-[height]`}>
               {messages.map((message, index) => (
                 <motion.div
                   key={index}

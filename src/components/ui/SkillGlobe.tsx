@@ -5,6 +5,15 @@ import { Canvas, useFrame } from '@react-three/fiber'
 import { Text, OrbitControls } from '@react-three/drei'
 import * as THREE from 'three'
 import type { SkillCategory } from '@/lib/skills'
+import { voiceActivity, type VoiceMode } from '@/lib/voice-activity'
+
+// Centre glow per voice state: green while the visitor talks, violet while the AI talks.
+const MODE_COLORS: Record<VoiceMode, THREE.Color> = {
+  idle: new THREE.Color('#3B82F6'),
+  listening: new THREE.Color('#34D399'),
+  thinking: new THREE.Color('#60A5FA'),
+  speaking: new THREE.Color('#A78BFA'),
+}
 
 // Shipped with the site (public/fonts). The globe used to point at a font file
 // that did not exist, which stopped the whole 3D scene from rendering.
@@ -45,8 +54,12 @@ function SkillLabel({ skill, position, fontSize }: { skill: GlobeSkill; position
   )
 }
 
-function Globe({ skills }: { skills: GlobeSkill[] }) {
+function Globe({ skills, reactive = false, calm = false }: { skills: GlobeSkill[]; reactive?: boolean; calm?: boolean }) {
   const groupRef = useRef<THREE.Group>(null)
+  const coreRef = useRef<THREE.Mesh>(null)
+  const coreMaterial = useRef<THREE.MeshBasicMaterial>(null)
+  const shellMaterial = useRef<THREE.MeshBasicMaterial>(null)
+  const energy = useRef(0)
   const radius = 4.2
   // Smaller labels when there are many skills, so they do not overlap.
   const fontSize = skills.length > 45 ? 0.17 : skills.length > 30 ? 0.21 : 0.26
@@ -63,21 +76,44 @@ function Globe({ skills }: { skills: GlobeSkill[] }) {
     return new THREE.BufferGeometry().setFromPoints(points)
   }, [positions])
 
-  useFrame(({ clock }) => {
-    if (groupRef.current) {
-      groupRef.current.rotation.x = Math.sin(clock.getElapsedTime() * 0.05) * 0.1
+  useFrame(({ clock }, delta) => {
+    const group = groupRef.current
+    if (!group) return
+    const t = clock.getElapsedTime()
+    group.rotation.x = Math.sin(t * 0.05) * 0.1
+    if (!reactive) return
+
+    // How strongly the globe moves right now, from the voice state.
+    const voice = voiceActivity
+    let target = 0
+    if (voice.mode === 'listening') target = 0.06 + voice.level
+    else if (voice.mode === 'speaking') {
+      target = 0.22 + 0.14 * Math.abs(Math.sin(t * 7.3) * Math.sin(t * 2.9)) + voice.kick
+      voice.kick *= Math.pow(0.015, delta) // each word's pulse fades in about a second
+    } else if (voice.mode === 'thinking') target = 0.12 + 0.08 * Math.sin(t * 2.4)
+    if (calm) target *= 0.4
+    energy.current += (Math.min(target, 1.2) - energy.current) * Math.min(1, delta * 9)
+    const e = energy.current
+
+    group.scale.setScalar(1 + e * 0.16)
+    group.rotation.y += delta * (calm ? 0.1 : 0.22 + e * 2)
+    coreRef.current?.scale.setScalar(1 + e * 1.7)
+    if (coreMaterial.current) {
+      coreMaterial.current.color.lerp(MODE_COLORS[voice.mode], Math.min(1, delta * 4))
+      coreMaterial.current.opacity = 0.45 + Math.min(e, 1) * 0.5
     }
+    if (shellMaterial.current) shellMaterial.current.opacity = 0.1 + Math.min(e, 1) * 0.22
   })
 
   return (
     <group ref={groupRef}>
       <mesh>
         <sphereGeometry args={[radius - 0.4, 32, 32]} />
-        <meshBasicMaterial color="#3B82F6" wireframe transparent opacity={0.1} />
+        <meshBasicMaterial ref={shellMaterial} color="#3B82F6" wireframe transparent opacity={0.1} />
       </mesh>
-      <mesh>
+      <mesh ref={coreRef}>
         <sphereGeometry args={[0.5, 32, 32]} />
-        <meshBasicMaterial color="#3B82F6" transparent opacity={0.5} />
+        <meshBasicMaterial ref={coreMaterial} color="#3B82F6" transparent opacity={0.5} />
       </mesh>
       {skills.map((skill, index) => (
         <SkillLabel key={`${skill.name}-${index}`} skill={skill} position={positions[index]} fontSize={fontSize} />
@@ -112,7 +148,11 @@ function webglAvailable() {
   }
 }
 
-export default function SkillGlobe({ categories }: { categories: SkillCategory[] }) {
+/**
+ * `voice`: a small globe for the AI chat that moves with the conversation
+ * (the visitor's microphone loudness, or each word the AI speaks).
+ */
+export default function SkillGlobe({ categories, voice = false }: { categories: SkillCategory[]; voice?: boolean }) {
   const [supported, setSupported] = useState<boolean | null>(null)
   const [reducedMotion, setReducedMotion] = useState(false)
 
@@ -132,6 +172,23 @@ export default function SkillGlobe({ categories }: { categories: SkillCategory[]
       The 3D view is not available on this device. The full skill list is shown above.
     </div>
   )
+
+  if (voice) {
+    if (supported === false || skills.length === 0) return null
+    return (
+      <div className="h-full w-full" aria-hidden="true">
+        {supported && (
+          <SceneBoundary fallback={null}>
+            <Canvas camera={{ position: [0, 0, 14.5], fov: 55 }} dpr={[1, 1.5]}>
+              <Suspense fallback={null}>
+                <Globe skills={skills} reactive calm={reducedMotion} />
+              </Suspense>
+            </Canvas>
+          </SceneBoundary>
+        )}
+      </div>
+    )
+  }
 
   return (
     <div className="w-full">
