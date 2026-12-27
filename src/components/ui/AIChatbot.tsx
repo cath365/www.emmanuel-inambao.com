@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
-import { startMicLevel, voiceActivity } from '@/lib/voice-activity'
+import { AGENT_IDLE_MS, STOP_COMMAND, isEchoOf, startMicLevel, voiceActivity, voiceWords } from '@/lib/voice-activity'
 
 // The 3D skill globe that moves with the voice. Loaded only when voice is used.
 const VoiceGlobe = dynamic(() => import('@/components/ui/SkillGlobe'), { ssr: false })
@@ -87,6 +87,7 @@ function speechChunks(text: string) {
   if (current.trim()) chunks.push(current.trim())
   return chunks
 }
+
 
 const WELCOME_MESSAGE: Message = {
   role: 'assistant',
@@ -250,12 +251,23 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
   const [canListen, setCanListen] = useState(false)
   const [canSpeak, setCanSpeak] = useState(false)
   const recognitionRef = useRef<SpeechRecognitionLike | null>(null)
-  const transcriptRef = useRef('')
   // Messages already handled by the voice: older ones are never read aloud.
   const spokenCountRef = useRef(1)
-  const handleSendRef = useRef<(text?: string) => void>(() => {})
+  const handleSendRef = useRef<(text?: string, opts?: { interrupt?: boolean }) => void>(() => {})
   const listeningRef = useRef(false)
   const micStopRef = useRef<(() => void) | null>(null)
+  // Voice conversation state, kept in refs because the recogniser's callbacks outlive renders.
+  const speakingRef = useRef(false)
+  const speechIdRef = useRef(0)
+  const spokenTextRef = useRef('')
+  const speechEndedAtRef = useRef(0)
+  const lastHeardRef = useRef(0)
+  const sessionIdRef = useRef(0)
+  const quickEndsRef = useRef(0)
+  // Each send gets a number; an answer that arrives after a newer question is dropped.
+  const sendGenRef = useRef(0)
+  const isTypingRef = useRef(false)
+  isTypingRef.current = isTyping
   const [showVoiceGlobe, setShowVoiceGlobe] = useState(false)
 
   // Restore the conversation saved earlier in this tab.
@@ -300,6 +312,10 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     // Voices load asynchronously in Chrome; asking once starts the load.
     if ('speechSynthesis' in window) window.speechSynthesis.getVoices()
     return () => {
+      listeningRef.current = false
+      // Bumping the counter is the point: the running session's callbacks must stop.
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      sessionIdRef.current++
       recognitionRef.current?.abort()
       micStopRef.current?.()
       if ('speechSynthesis' in window) window.speechSynthesis.cancel()
@@ -308,9 +324,11 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
   }, [])
 
   const stopSpeaking = () => {
+    speechIdRef.current++
+    if (speakingRef.current) speechEndedAtRef.current = Date.now()
+    speakingRef.current = false
     if (typeof window !== 'undefined' && 'speechSynthesis' in window) window.speechSynthesis.cancel()
     setSpeaking(false)
-    if (voiceActivity.mode === 'speaking') voiceActivity.mode = 'idle'
   }
 
   const speak = (content: string) => {
@@ -319,6 +337,9 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     synth.cancel()
     const chunks = speechChunks(speakableText(content))
     if (!chunks.length) return
+    const id = ++speechIdRef.current
+    spokenTextRef.current = chunks.join(' ')
+    speakingRef.current = true
     const voice = pickVoice()
     chunks.forEach((chunk, index) => {
       const utterance = new SpeechSynthesisUtterance(chunk)
@@ -330,8 +351,8 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       utterance.pitch = 1
       if (index === 0) {
         utterance.onstart = () => {
+          if (speechIdRef.current !== id) return
           setSpeaking(true)
-          voiceActivity.mode = 'speaking'
           voiceActivity.kick = 0.6
         }
       }
@@ -341,8 +362,12 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       }
       if (index === chunks.length - 1) {
         const done = () => {
+          // A cancelled older answer must not end the state of the one now playing.
+          if (speechIdRef.current !== id) return
+          speakingRef.current = false
+          speechEndedAtRef.current = Date.now()
+          lastHeardRef.current = Date.now() // quiet time is counted from the end of the answer
           setSpeaking(false)
-          if (voiceActivity.mode === 'speaking') voiceActivity.mode = 'idle'
         }
         utterance.onend = done
         utterance.onerror = done
@@ -383,69 +408,130 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     }
   }
 
-  const startListening = () => {
+  // One listening session: the browser ends it after each sentence (or a few seconds of
+  // silence) and voice chat starts the next, so the AI keeps listening between answers.
+  const startRecognition = (first = false): boolean => {
     const Recognition = speechRecognitionCtor()
-    if (!Recognition || isTyping) return
-    stopSpeaking()
-    unlockSpeech()
-    setMicError('')
+    if (!Recognition) return false
     const recognition = new Recognition()
     recognition.lang = navigator.language?.toLowerCase().startsWith('en') ? navigator.language : 'en-US'
     recognition.interimResults = true
     recognition.continuous = false
-    transcriptRef.current = ''
+    const session = ++sessionIdRef.current
+    const startedAt = Date.now()
+    let heard = ''
+    // While the AI talks (and just after), the mic can pick up its voice from the speakers.
+    const echoGuard = () => speakingRef.current || Date.now() - speechEndedAtRef.current < 1500
+    const fromVisitor = (text: string) => !(echoGuard() && isEchoOf(text, spokenTextRef.current))
+
     recognition.onresult = event => {
+      if (session !== sessionIdRef.current) return
       let text = ''
       for (let i = 0; i < event.results.length; i++) text += event.results[i][0].transcript
-      transcriptRef.current = text
+      heard = text
+      if (!fromVisitor(text)) return
+      // One stray word is not enough to cut the AI off; a phrase or "stop" is.
+      if (speakingRef.current && voiceWords(text).length < 2 && !STOP_COMMAND.test(text.trim())) return
+      lastHeardRef.current = Date.now()
+      if (speakingRef.current) stopSpeaking() // the visitor started talking: the AI goes quiet
       setInput(text) // the words appear in the box while the visitor speaks
     }
+
     recognition.onerror = event => {
+      if (session !== sessionIdRef.current) return
+      if (event.error === 'no-speech' || event.error === 'aborted') return // voice chat just listens again
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
-        setMicError('Microphone access is blocked. Allow it in your browser settings, or type your message.')
-      } else if (event.error === 'no-speech') {
-        setMicError("I didn't hear anything. Tap the mic and try again.")
-      } else if (event.error !== 'aborted') {
-        setMicError('Voice input stopped. You can try again or type your message.')
+        endVoiceChat(first
+          ? 'Microphone access is blocked. Allow it in your browser settings, or type your message.'
+          : 'Voice chat paused. Tap the mic to keep talking.')
+      } else if (event.error === 'network') {
+        endVoiceChat('Voice input needs an internet connection. Tap the mic to try again, or type your message.')
+      } else {
+        endVoiceChat('Voice input stopped. Tap the mic to try again, or type your message.')
       }
     }
+
     recognition.onend = () => {
-      setListening(false)
+      if (session !== sessionIdRef.current) return
       recognitionRef.current = null
-      listeningRef.current = false
-      micStopRef.current?.()
-      micStopRef.current = null
-      const text = transcriptRef.current.trim()
-      transcriptRef.current = ''
-      voiceActivity.mode = text ? 'thinking' : 'idle'
-      if (text) {
-        setVoiceReplies(true) // someone who speaks gets spoken answers
-        handleSendRef.current(text)
+      const text = heard.trim()
+      const visitorSpoke = Boolean(text) && fromVisitor(text)
+      if (visitorSpoke) {
+        stopSpeaking()
+        setInput('')
+        lastHeardRef.current = Date.now()
+        // "Stop" only silences the AI. Anything else is a question, and a new question
+        // replaces one the AI is still working on.
+        if (!STOP_COMMAND.test(text)) handleSendRef.current(text, { interrupt: true })
       }
+      if (!listeningRef.current) return
+      quickEndsRef.current = Date.now() - startedAt < 400 ? quickEndsRef.current + 1 : 0
+      if (quickEndsRef.current >= 5) {
+        endVoiceChat('Voice input stopped. Tap the mic to try again, or type your message.')
+        return
+      }
+      if (!visitorSpoke && !speakingRef.current && !isTypingRef.current && Date.now() - lastHeardRef.current > AGENT_IDLE_MS) {
+        endVoiceChat('Voice chat ended after a minute of quiet. Tap the mic to talk again.')
+        return
+      }
+      window.setTimeout(() => {
+        if (listeningRef.current && !recognitionRef.current && !startRecognition()) {
+          endVoiceChat('Voice input stopped. Tap the mic to try again, or type your message.')
+        }
+      }, 150)
     }
+
     recognitionRef.current = recognition
     try {
       recognition.start()
-      setListening(true)
-      listeningRef.current = true
-      voiceActivity.mode = 'listening'
-      // Measure the visitor's loudness so the globe follows their voice.
-      void startMicLevel().then(stop => {
-        if (listeningRef.current) micStopRef.current = stop
-        else stop()
-      })
+      return true
     } catch {
-      setMicError('Voice input could not start. Please type your message.')
+      recognitionRef.current = null
+      return false
     }
   }
 
-  const stopListening = () => recognitionRef.current?.stop()
+  // Tapping the mic starts a voice conversation: the AI listens, answers aloud, and keeps
+  // listening. Talking while it answers interrupts it.
+  const startVoiceChat = () => {
+    if (!speechRecognitionCtor()) return
+    stopSpeaking()
+    unlockSpeech()
+    setMicError('')
+    setVoiceReplies(true) // someone who speaks gets spoken answers
+    listeningRef.current = true
+    lastHeardRef.current = Date.now()
+    quickEndsRef.current = 0
+    setListening(true)
+    if (!startRecognition(true)) {
+      endVoiceChat('Voice input could not start. Please type your message.')
+      return
+    }
+    // Measure the visitor's loudness so the globe follows their voice.
+    void startMicLevel().then(stop => {
+      if (listeningRef.current) micStopRef.current = stop
+      else stop()
+    })
+  }
+
+  function endVoiceChat(message = '') {
+    listeningRef.current = false
+    sessionIdRef.current++ // callbacks of the running session are ignored from now on
+    recognitionRef.current?.abort()
+    recognitionRef.current = null
+    micStopRef.current?.()
+    micStopRef.current = null
+    setListening(false)
+    setInput('')
+    if (message) setMicError(message)
+  }
 
   useEffect(() => {
     if (!isOpen) {
-      recognitionRef.current?.abort()
+      endVoiceChat()
       stopSpeaking()
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen])
 
   // Load the 3D globe code in the background once the chat is open on a voice-capable
@@ -454,11 +540,19 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     if (isOpen && (canListen || canSpeak)) void import('@/components/ui/SkillGlobe')
   }, [isOpen, canListen, canSpeak])
 
-  // While the AI prepares a spoken answer, the globe "breathes".
+  // What the voice globe shows: the AI speaking, the visitor talking, the AI thinking,
+  // or voice chat waiting for the visitor.
   useEffect(() => {
-    if (isTyping && voiceReplies && voiceActivity.mode !== 'listening') voiceActivity.mode = 'thinking'
-    else if (!isTyping && voiceActivity.mode === 'thinking') voiceActivity.mode = 'idle'
-  }, [isTyping, voiceReplies])
+    voiceActivity.mode = speaking
+      ? 'speaking'
+      : listening && input.trim()
+        ? 'listening'
+        : isTyping && (voiceReplies || listening)
+          ? 'thinking'
+          : listening
+            ? 'listening'
+            : 'idle'
+  }, [speaking, listening, input, isTyping, voiceReplies])
 
   // The voice globe shows during a voice conversation and lingers briefly between turns,
   // so it does not flicker away while the AI moves from thinking to speaking.
@@ -481,6 +575,8 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
 
   const startNewChat = () => {
     stopSpeaking()
+    sendGenRef.current++ // an answer still on its way belongs to the old chat
+    setIsTyping(false)
     spokenCountRef.current = 1
     setMessages([WELCOME_MESSAGE])
     setActiveProjectId(null)
@@ -948,9 +1044,11 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     }
   }
 
-  const handleSend = async (messageText?: string) => {
+  const handleSend = async (messageText?: string, opts?: { interrupt?: boolean }) => {
     const text = messageText || input.trim()
-    if (!text || isTyping) return
+    // Voice chat may ask a new question while the AI is still working on the last one.
+    if (!text || (isTyping && !opts?.interrupt)) return
+    const gen = ++sendGenRef.current
 
     setInput('')
     const userMessage: Message = { role: 'user', content: text }
@@ -981,6 +1079,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
 
       await thinkingDelay()
       const answer = await getPortfolioAnswer(text)
+      if (gen !== sendGenRef.current) return // a newer question replaced this one
       setMessages(prev => [...prev, {
         role: 'assistant',
         content: answer.response,
@@ -1045,6 +1144,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     // Use the server-side grounded AI when configured. Fall back to the live local portfolio assistant.
     await thinkingDelay()
     const answer = await getPortfolioAnswer(text)
+    if (gen !== sendGenRef.current) return // a newer question replaced this one
     setMessages(prev => [...prev, {
       role: 'assistant',
       content: answer.response,
@@ -1197,9 +1297,12 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                   <VoiceGlobe categories={skillCategories} voice />
                   <div className="pointer-events-none absolute bottom-3 left-0 right-0 px-4 text-center" aria-live="polite">
                     <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/85">
-                      {listening ? 'Listening…' : speaking ? 'Speaking…' : isTyping ? 'Thinking…' : ''}
+                      {speaking ? 'Speaking…' : listening && input ? 'Listening…' : isTyping ? 'Thinking…' : listening ? 'Listening…' : ''}
                     </p>
                     {listening && input && <p className="mt-1 line-clamp-2 text-sm text-white/70">{input}</p>}
+                    {listening && !input && (speaking || isTyping) && (
+                      <p className="mt-1 text-[11px] text-white/55">Talk any time to interrupt · tap the mic to end</p>
+                    )}
                   </div>
                 </motion.div>
               )}
@@ -1286,11 +1389,6 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
               <form 
                 onSubmit={(e) => {
                   e.preventDefault()
-                  if (listening) {
-                    // Send what is in the box once; the recogniser must not send it again.
-                    transcriptRef.current = ''
-                    recognitionRef.current?.abort()
-                  }
                   handleSend()
                 }}
                 className="flex gap-2"
@@ -1299,7 +1397,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                   type="text"
                   value={input}
                   onChange={(e) => setInput(e.target.value)}
-                  placeholder={listening ? 'Listening… speak now' : booking.active || lead.active ? "Type your answer..." : "Ask about a project or your idea..."}
+                  placeholder={listening ? 'Listening… speak any time' : booking.active || lead.active ? "Type your answer..." : "Ask about a project or your idea..."}
                   className="min-w-0 flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-700 rounded-full text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 text-gray-800 dark:text-gray-200"
                   disabled={isTyping}
                   readOnly={listening}
@@ -1307,11 +1405,10 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                 {canListen && (
                   <button
                     type="button"
-                    onClick={listening ? stopListening : startListening}
-                    disabled={isTyping}
+                    onClick={listening ? () => endVoiceChat() : startVoiceChat}
                     aria-pressed={listening}
-                    aria-label={listening ? 'Stop listening and send' : 'Speak your message'}
-                    title={listening ? 'Stop and send' : 'Speak instead of typing'}
+                    aria-label={listening ? 'End voice chat' : 'Start voice chat'}
+                    title={listening ? 'End voice chat' : 'Talk to the AI. It keeps listening, and you can interrupt it.'}
                     className={`relative w-10 h-10 shrink-0 rounded-full flex items-center justify-center transition-colors disabled:opacity-50 ${
                       listening ? 'bg-red-500 text-white' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600'
                     }`}

@@ -51,3 +51,25 @@ export async function startMicLevel(): Promise<() => void> {
     voiceActivity.level = 0
   }
 }
+
+// --- Voice conversation ("agent") helpers
+// Voice chat ends itself after this long without the visitor speaking.
+export const AGENT_IDLE_MS = 60000
+// Short commands that only silence the assistant; they are not sent as questions.
+export const STOP_COMMAND = /^(ok(ay)? )?(stop|wait|hold on|pause|be quiet|quiet|shush|stop talking)[.!]?$/i
+
+export function voiceWords(text: string) {
+  return text.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean)
+}
+
+// True when what the microphone heard is most likely the assistant's own voice coming
+// back from the speakers: its words appear, in order, in what is being read aloud.
+export function isEchoOf(heard: string, spoken: string) {
+  const h = voiceWords(heard)
+  if (!h.length) return true
+  const s = ' ' + voiceWords(spoken).join(' ') + ' '
+  if (h.length < 3) return h.every(word => s.includes(' ' + word + ' '))
+  let hits = 0
+  for (let i = 0; i + 2 < h.length; i++) if (s.includes(' ' + h.slice(i, i + 3).join(' ') + ' ')) hits++
+  return hits / (h.length - 2) >= 0.5
+}
