@@ -111,3 +111,7 @@ export function joinTranscripts(parts: string[]) {
   }
   return text
 }
+
+export function isAndroid() {
+  return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '')
+}
