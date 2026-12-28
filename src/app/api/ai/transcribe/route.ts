@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server'
+import { isAutomatedRequest } from '@/lib/bot-guard'
 import { getClientIP, rateLimit } from '@/lib/rate-limit'
 import { looksLikeNoise } from '@/lib/voice-activity'
 
@@ -30,6 +31,8 @@ export async function POST(request: Request) {
 
   const limit = rateLimit(`transcribe:${getClientIP(request)}`, 40, 10 * 60 * 1000)
   if (!limit.allowed) return json({ error: 'rate_limited' }, 429)
+  // Automated scripts are turned away before any speech-to-text work (Vercel BotID).
+  if (await isAutomatedRequest()) return json({ error: 'automated' }, 403)
 
   const type = (request.headers.get('content-type') || '').split(';')[0].trim().toLowerCase()
   if (!/^audio\/(wav|x-wav|wave|webm|ogg|mp4|mpeg|m4a)$/.test(type)) return json({ error: 'unsupported_type' }, 415)

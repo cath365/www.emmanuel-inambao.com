@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isAutomatedRequest } from '@/lib/bot-guard'
 import { list } from '@vercel/blob'
 import { publicBlobToken } from '@/lib/blob-json'
 import { databaseReady, readDocument } from '@/lib/document-store'
@@ -335,6 +336,10 @@ export async function POST(request: NextRequest) {
   const id = clientId(request)
   if (isRateLimited(id)) {
     return NextResponse.json({ error: 'Too many requests. Please try again shortly.' }, { status: 429 })
+  }
+  // Automated scripts are turned away before any AI or login work (Vercel BotID).
+  if (await isAutomatedRequest()) {
+    return NextResponse.json({ error: 'Automated requests are not allowed.' }, { status: 403 })
   }
 
   try {

@@ -1,6 +1,8 @@
 import type { Metadata, Viewport } from 'next'
 // Production deployment refresh: portfolio + AI quotation release
 import { Analytics } from '@vercel/analytics/react'
+import { BotIdClient } from 'botid/client'
+import { BOT_PROTECTED_ROUTES } from '@/lib/bot-routes'
 import './globals.css'
 import Providers from '@/components/Providers'
 import VisitorTracker from '@/components/ui/VisitorTracker'
@@ -92,6 +94,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="en" className="scroll-smooth dark overflow-x-hidden" suppressHydrationWarning>
       <head>
+        {/* Vercel BotID: proves the AI, voice and login requests come from a real browser. */}
+        <BotIdClient protect={BOT_PROTECTED_ROUTES} />
         <link rel="manifest" href="/manifest.json" />
         <link rel="alternate" type="application/rss+xml" title="Emmanuel Inambao Blog" href="/api/rss" />
         <link rel="alternate" type="text/plain" title="Emmanuel Inambao — llms.txt" href="/llms.txt" />

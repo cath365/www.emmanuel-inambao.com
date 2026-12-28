@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from 'next/server'
+import { isAutomatedRequest } from '@/lib/bot-guard'
 import { validateCredentials, AUTH_CONFIG, signSession } from '@/lib/auth-config'
 import { cookies } from 'next/headers'
 import {
@@ -58,6 +59,10 @@ function recordAttempt(ip: string, success: boolean): void {
 }
 
 export async function POST(request: NextRequest) {
+  // Automated scripts are turned away before any AI or login work (Vercel BotID).
+  if (await isAutomatedRequest()) {
+    return NextResponse.json({ error: 'Automated requests are not allowed.' }, { status: 403 })
+  }
   try {
     if (!AUTH_CONFIG.adminEmail || !AUTH_CONFIG.adminPassword || !AUTH_CONFIG.sessionSecret) {
       // Variable names are not secret; naming them tells the owner exactly what to add in Vercel.
