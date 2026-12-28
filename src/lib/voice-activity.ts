@@ -128,11 +128,13 @@ export function isAndroid() {
 
 // Whisper sometimes "hears" these in silence or background noise.
 const NOISE_ONLY = /^(thanks? (you )?for watching[.!]?|thank you[.!]?|you[.!]?|bye[.!]?|\.+|…|♪+|subtitles? by .*)$/i
+// What Whisper writes for music, singing and background sounds.
+const MUSIC_MARKS = /♪|♫|[[(][^\])]*\b(music|singing|song|applause|laughter|noise|background|instrumental|inaudible)\b[^\])]*[\])]/i
 
 // Whisper sometimes loops on noise ("the information and the information and the
 // information"): a three-word run that comes back three times is not speech.
 export function looksLikeNoise(text: string) {
-  if (NOISE_ONLY.test(text)) return true
+  if (NOISE_ONLY.test(text) || MUSIC_MARKS.test(text)) return true
   const words = text.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean)
   const counts: Record<string, number> = {}
   for (let i = 0; i + 2 < words.length; i++) {
@@ -141,4 +143,22 @@ export function looksLikeNoise(text: string) {
     if (counts[key] >= 3) return true
   }
   return false
+}
+
+type Segment = { text?: unknown; no_speech_prob?: unknown; avg_logprob?: unknown }
+
+// Whisper rates each part of the clip: a part it thinks is not speech (music, a crowd,
+// traffic) and is unsure of the words is left out, so background songs are not answered.
+export function spokenText(payload: { text?: unknown; segments?: unknown }) {
+  if (!Array.isArray(payload?.segments) || !payload.segments.length) return typeof payload?.text === 'string' ? payload.text.trim() : ''
+  return (payload.segments as Segment[])
+    .filter(segment => {
+      const noSpeech = typeof segment.no_speech_prob === 'number' ? segment.no_speech_prob : 0
+      const confidence = typeof segment.avg_logprob === 'number' ? segment.avg_logprob : 0
+      return !(noSpeech > 0.6 && confidence < -0.5) && noSpeech < 0.9
+    })
+    .map(segment => (typeof segment.text === 'string' ? segment.text : ''))
+    .join(' ')
+    .replace(/\s+/g, ' ')
+    .trim()
 }

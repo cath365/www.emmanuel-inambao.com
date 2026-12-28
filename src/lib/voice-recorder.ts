@@ -3,7 +3,8 @@
 // Used on Android, where Chrome's recognition depends on the phone's Google app and often
 // hears nothing, and in browsers that have no speech recognition at all.
 
-export type DetectorEvent = 'start' | 'end' | 'drop' | null
+// 'noise': sound went on for the whole limit with no pause at all, like music: not speech.
+export type DetectorEvent = 'start' | 'end' | 'drop' | 'noise' | null
 
 export interface SpeechDetectorOptions {
   startFrames?: number // loud frames in a row that begin speech
@@ -30,6 +31,9 @@ export function createSpeechDetector(options: SpeechDetectorOptions = {}) {
   let speechMs = 0
   let totalMs = 0
   let startedDuringAi = false
+  let pausedInClip = false // a real speaker pauses between phrases; music does not
+  let clipLevel = 0
+  let clipFrames = 0
 
   const threshold = () => {
     const base = Math.max(0.018, floor * 3)
@@ -64,7 +68,7 @@ export function createSpeechDetector(options: SpeechDetectorOptions = {}) {
             loudRun = 0
             return null
           }
-        } else floor = rms < floor ? floor * 0.6 + rms * 0.4 : floor * 0.995 + rms * 0.005
+        } else floor = rms < floor ? floor * 0.6 + rms * 0.4 : floor * 0.985 + rms * 0.015
         loudRun = rms > limit ? loudRun + 1 : 0
         if (loudRun >= startFrames) {
           inSpeech = true
@@ -72,16 +76,29 @@ export function createSpeechDetector(options: SpeechDetectorOptions = {}) {
           quietMs = 0
           speechMs = loudRun * frameMs
           totalMs = loudRun * frameMs
+          pausedInClip = false
+          clipLevel = 0
+          clipFrames = 0
           return 'start'
         }
         return null
       }
       totalMs += frameMs
+      clipLevel += rms
+      clipFrames++
       if (rms > limit * 0.75) {
         quietMs = 0
         speechMs += frameMs
       } else {
         quietMs += frameMs
+        if (quietMs >= 250) pausedInClip = true
+      }
+      if (totalMs >= maxMs && !pausedInClip) {
+        // Non-stop sound: learn it as the room's level so only a voice above it counts.
+        inSpeech = false
+        loudRun = 0
+        floor = Math.max(floor, (clipLevel / Math.max(1, clipFrames)) * 0.8)
+        return 'noise'
       }
       if (quietMs >= endMs || totalMs >= maxMs) {
         inSpeech = false
@@ -143,6 +160,7 @@ export interface VoiceRecorderEvents {
   onLevel?: (level: number) => void
   onSpeechStart?: () => void
   onSentence: (wav: Blob, durationMs: number) => void
+  onNoise?: () => void // a long stretch of sound with no pause (music, a crowd)
 }
 
 export async function startVoiceRecorder(events: VoiceRecorderEvents): Promise<VoiceRecorder> {
@@ -154,7 +172,21 @@ export async function startVoiceRecorder(events: VoiceRecorderEvents): Promise<V
   const context = new Context()
   if (context.state === 'suspended') await context.resume().catch(() => {})
   const source = context.createMediaStreamSource(stream)
-  const processor = context.createScriptProcessor(4096, 1, 1)
+  // Two channels into the processor: the voice as recorded (sent for transcription), and a
+  // copy cut to the voice range (about 250-3500 Hz) that decides when someone is talking, so
+  // bass and drums from music do not set it off.
+  const highPass = context.createBiquadFilter()
+  highPass.type = 'highpass'
+  highPass.frequency.value = 250
+  const lowPass = context.createBiquadFilter()
+  lowPass.type = 'lowpass'
+  lowPass.frequency.value = 3500
+  const merger = context.createChannelMerger(2)
+  source.connect(merger, 0, 0)
+  source.connect(highPass)
+  highPass.connect(lowPass)
+  lowPass.connect(merger, 0, 1)
+  const processor = context.createScriptProcessor(4096, 2, 1)
   const detector = createSpeechDetector()
   const rate = context.sampleRate
   const frameMs = (4096 / rate) * 1000
@@ -167,9 +199,10 @@ export async function startVoiceRecorder(events: VoiceRecorderEvents): Promise<V
     if (stopped) return
     const input = event.inputBuffer.getChannelData(0)
     const frame = new Float32Array(input) // the browser reuses its buffer
+    const voiceBand = event.inputBuffer.numberOfChannels > 1 ? event.inputBuffer.getChannelData(1) : input
     let sum = 0
-    for (let i = 0; i < frame.length; i++) sum += frame[i] * frame[i]
-    const rms = Math.sqrt(sum / frame.length)
+    for (let i = 0; i < voiceBand.length; i++) sum += voiceBand[i] * voiceBand[i]
+    const rms = Math.sqrt(sum / voiceBand.length)
     events.onLevel?.(detector.level(rms))
     const wasInSpeech = detector.inSpeech
     const result = detector.push(rms, frameMs)
@@ -197,9 +230,12 @@ export async function startVoiceRecorder(events: VoiceRecorderEvents): Promise<V
       events.onSentence(new Blob([encodeWav(all, rate)], { type: 'audio/wav' }), (total / rate) * 1000)
     } else if (result === 'drop') {
       sentence = []
+    } else if (result === 'noise') {
+      sentence = []
+      events.onNoise?.()
     }
   }
-  source.connect(processor)
+  merger.connect(processor)
   // Chrome only runs the processor when it is connected to the output; it outputs silence.
   processor.connect(context.destination)
 
@@ -211,6 +247,9 @@ export async function startVoiceRecorder(events: VoiceRecorderEvents): Promise<V
       processor.onaudioprocess = null
       try {
         source.disconnect()
+        highPass.disconnect()
+        lowPass.disconnect()
+        merger.disconnect()
         processor.disconnect()
       } catch {
         // already disconnected

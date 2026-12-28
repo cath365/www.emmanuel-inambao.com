@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getClientIP, rateLimit } from '@/lib/rate-limit'
-import { looksLikeNoise } from '@/lib/voice-activity'
+import { looksLikeNoise, spokenText } from '@/lib/voice-activity'
 
 // Speech to text for the chat's voice conversation on phones, where the browser's own
 // speech recognition often returns nothing. The audio goes to Groq's Whisper model and is
@@ -47,7 +47,7 @@ export async function POST(request: Request) {
   const form = new FormData()
   form.append('file', new Blob([audio], { type }), `speech.${extension}`)
   form.append('model', MODEL)
-  form.append('response_format', 'json')
+  form.append('response_format', 'verbose_json') // includes how sure it is that each part is speech
   form.append('temperature', '0')
   form.append('prompt', PROMPT)
   const lang = request.headers.get('x-voice-lang') || new URL(request.url).searchParams.get('lang')
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
       return json({ error: 'provider_error' }, 502)
     }
     const payload = await response.json()
-    const text = typeof payload?.text === 'string' ? payload.text.trim() : ''
+    const text = spokenText(payload)
     return json({ text: looksLikeNoise(text) ? '' : text.slice(0, 500) })
   } catch (error) {
     console.error('transcribe: request failed', error instanceof Error ? error.message : error)

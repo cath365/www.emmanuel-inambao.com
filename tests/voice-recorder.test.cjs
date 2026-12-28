@@ -50,9 +50,33 @@ test("while the AI talks, its voice from the speaker is not taken for the visito
   assert.deepEqual(run(d, [...repeat(0.2, 1000), ...repeat(0.05, 1200)]), ['start', 'end'])
 })
 
-test('a long sentence is cut at the limit', () => {
+test('a long sentence with natural pauses is cut at the limit', () => {
   const d = createSpeechDetector({ maxMs: 3000 })
-  assert.deepEqual(run(d, [...repeat(0.004, 800), ...repeat(0.1, 4000)]), ['start', 'end', 'start'])
+  const talking = [...repeat(0.1, 900), ...repeat(0.004, 340), ...repeat(0.1, 900), ...repeat(0.004, 340), ...repeat(0.1, 1500)]
+  assert.deepEqual(run(d, [...repeat(0.004, 800), ...talking]), ['start', 'end', 'start'])
+})
+
+test('music with no pause is noise, not a sentence, and the visitor can still talk over it', () => {
+  const d = createSpeechDetector()
+  // A song playing nearby: loud and never pausing.
+  assert.deepEqual(run(d, [...repeat(0.004, 800), ...repeat(0.06, 16000)]), ['start', 'noise'])
+  // The same music goes on: it no longer starts anything.
+  assert.deepEqual(run(d, repeat(0.06, 6000)), [])
+  // The visitor speaks up, clearly above the music, then stops.
+  assert.deepEqual(run(d, [...repeat(0.25, 1500), ...repeat(0.06, 1500)]), ['start', 'end'])
+})
+
+test('Whisper parts marked as not speech are left out', () => {
+  const { spokenText, looksLikeNoise } = load('src/lib/voice-activity.ts')
+  assert.equal(spokenText({ text: 'x', segments: [
+    { text: ' What does Emmanuel build?', no_speech_prob: 0.05, avg_logprob: -0.2 },
+    { text: ' baby baby oh', no_speech_prob: 0.8, avg_logprob: -0.9 },
+  ] }), 'What does Emmanuel build?')
+  assert.equal(spokenText({ text: ' Hello there ' }), 'Hello there')
+  assert.equal(looksLikeNoise('♪ dancing in the moonlight ♪'), true)
+  assert.equal(looksLikeNoise('[Music]'), true)
+  assert.equal(looksLikeNoise('(upbeat music playing)'), true)
+  assert.equal(looksLikeNoise('Can he build a music player app?'), false)
 })
 
 test('audio is packed as 16 kHz mono WAV', () => {

@@ -768,6 +768,12 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
           setInput('')
           setVoiceNote('Hearing you…')
         },
+        // Music or a crowd with no pause: nothing is sent, and the visitor gets a tip.
+        onNoise: () => {
+          if (session !== sessionIdRef.current) return
+          logVoice('steady background noise ignored')
+          setVoiceNote("It's noisy around you. Hold the phone close and speak a little louder, or type.")
+        },
         onSentence: async (wav, durationMs) => {
           if (session !== sessionIdRef.current) return
           logVoice('sending ' + (durationMs / 1000).toFixed(1) + ' s of speech')
