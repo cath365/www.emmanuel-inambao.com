@@ -9,7 +9,7 @@ export const runtime = 'nodejs'
 export const dynamic = 'force-dynamic'
 
 const MAX_BYTES = 2_000_000 // about a minute of 16 kHz mono WAV; a sentence is far less
-const MODEL = process.env.GROQ_TRANSCRIBE_MODEL?.trim() || 'whisper-large-v3-turbo'
+const MODEL = process.env.GROQ_TRANSCRIBE_MODEL?.trim() || 'whisper-large-v3' // more accurate than the turbo model, slightly slower
 const PROMPT =
   "A visitor talks to Emmanuel Inambao's portfolio assistant about his projects, ESP32, IoT, robotics, websites, mobile apps, prices or hiring him."
 function json(body: unknown, status = 200) {

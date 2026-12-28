@@ -92,6 +92,37 @@ function speechChunks(text: string) {
 }
 
 
+// The AI's words on the voice globe, like karaoke: the word being said now lights up,
+// words already said take on colour, and the words still to come wait in soft white.
+const SPOKEN_COLORS = ['text-sky-300', 'text-violet-300', 'text-fuchsia-300', 'text-emerald-300', 'text-amber-200']
+function SpokenWords({ text, charIndex }: { text: string; charIndex: number }) {
+  const words: { word: string; start: number }[] = []
+  const pattern = /\S+/g
+  let match: RegExpExecArray | null
+  while ((match = pattern.exec(text))) words.push({ word: match[0], start: match.index })
+  let current = 0
+  for (let i = 0; i < words.length; i++) if (words[i].start <= charIndex) current = i
+  return (
+    <p className="mx-auto mb-2 max-w-[95%] text-[15px] font-semibold leading-relaxed">
+      {words.map((w, i) => [
+        <span
+          key={'w' + i}
+          className={
+            i === current
+              ? 'rounded-md bg-gradient-to-r from-violet-500/70 to-fuchsia-500/70 px-1 text-white shadow-[0_0_14px_rgba(192,132,252,0.9)]'
+              : i < current
+                ? SPOKEN_COLORS[i % SPOKEN_COLORS.length]
+                : 'text-white/40'
+          }
+        >
+          {w.word}
+        </span>,
+        ' ',
+      ])}
+    </p>
+  )
+}
+
 const WELCOME_MESSAGE: Message = {
   role: 'assistant',
   content: "Hi! 👋 I'm Emmanuel's AI client assistant. I can explain what Emmanuel builds, discuss your project idea, show relevant work, answer technical questions, and prepare a professional project quotation using fixed pricing rules.\n\nWhat would you like to do?",
@@ -286,6 +317,10 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
   // answer the AI is reading out now.
   const [voiceYou, setVoiceYou] = useState('')
   const [voiceAi, setVoiceAi] = useState('')
+  // Where the AI is in the piece it is reading out, for the highlighted word.
+  const [voiceCharIdx, setVoiceCharIdx] = useState(0)
+  const wordTimerRef = useRef<number | null>(null)
+  const boundarySeenRef = useRef(false)
   useEffect(() => {
     try {
       if (/[?&]voicedebug=1/.test(window.location.search)) sessionStorage.setItem('voice-debug', '1')
@@ -364,12 +399,41 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
 
   const stopSpeaking = () => {
     speechIdRef.current++
+    stopFollowingWords()
     if (speakingRef.current) speechEndedAtRef.current = Date.now()
     speakingRef.current = false
     if (typeof window !== 'undefined' && 'speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
       window.speechSynthesis.cancel()
     }
     setSpeaking(false)
+  }
+
+  const stopFollowingWords = () => {
+    if (wordTimerRef.current) window.clearInterval(wordTimerRef.current)
+    wordTimerRef.current = null
+  }
+
+  // Moves the highlight at a normal speaking pace until the browser reports real word
+  // positions, and pulses the globe on each new word.
+  const followWords = (chunk: string, id: number) => {
+    stopFollowingWords()
+    boundarySeenRef.current = false
+    const startedAt = Date.now()
+    const charsPerSecond = 13.5 // about the pace of the calm voice at rate 0.95
+    let lastWordStart = -1
+    wordTimerRef.current = window.setInterval(() => {
+      if (speechIdRef.current !== id || boundarySeenRef.current) {
+        stopFollowingWords()
+        return
+      }
+      const at = Math.min(chunk.length - 1, Math.floor(((Date.now() - startedAt) / 1000) * charsPerSecond))
+      const wordStart = chunk.lastIndexOf(' ', at) + 1
+      if (wordStart !== lastWordStart) {
+        lastWordStart = wordStart
+        voiceActivity.kick = Math.min(0.9, voiceActivity.kick + 0.45)
+        setVoiceCharIdx(wordStart)
+      }
+    }, 90)
   }
 
   const speak = (content: string) => {
@@ -393,17 +457,27 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       utterance.onstart = () => {
         if (speechIdRef.current !== id) return
         setVoiceAi(chunk) // the globe shows the words being read out
+        setVoiceCharIdx(0)
+        followWords(chunk, id)
         if (index === 0) {
           setSpeaking(true)
           voiceActivity.kick = 0.6
         }
       }
-      // Each spoken word makes the globe pulse (the browser does not expose the voice's audio).
-      utterance.onboundary = () => {
+      // Each spoken word makes the globe pulse and moves the highlight. Browsers that report
+      // no word events (Chrome on Android) get the estimate from followWords instead.
+      utterance.onboundary = event => {
         voiceActivity.kick = Math.min(0.9, voiceActivity.kick + 0.55)
+        if (speechIdRef.current !== id || typeof event?.charIndex !== 'number') return
+        if (event.name && event.name !== 'word') return
+        boundarySeenRef.current = true
+        stopFollowingWords()
+        setVoiceCharIdx(event.charIndex)
       }
+      utterance.onend = stopFollowingWords
       if (index === chunks.length - 1) {
         const done = () => {
+          stopFollowingWords()
           // A cancelled older answer must not end the state of the one now playing.
           if (speechIdRef.current !== id) return
           speakingRef.current = false
@@ -1093,7 +1167,8 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       const response = await fetch('/api/ai/chat', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ messages: conversation }),
+        // In voice chat the AI answers in short spoken sentences and allows for misheard words.
+        body: JSON.stringify({ messages: conversation, voice: listeningRef.current }),
       })
 
       if (response.ok) {
@@ -1518,9 +1593,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                       </p>
                     ) : null}
                     {/* The AI's answer, the part being read out now. */}
-                    {speaking && voiceAi && (
-                      <p className="mx-auto mb-2 line-clamp-4 max-w-[95%] text-[15px] font-medium leading-snug text-violet-100">{voiceAi}</p>
-                    )}
+                    {speaking && voiceAi && <SpokenWords text={voiceAi} charIndex={voiceCharIdx} />}
                     <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70">
                       {speaking ? 'Speaking…' : listening && input ? 'Listening…' : isTyping ? 'Thinking…' : voiceNote || (listening ? 'Listening…' : '')}
                     </p>
