@@ -623,7 +623,9 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       } catch (error) {
         if (speechIdRef.current !== id) return
         logVoice('man voice failed: ' + (error instanceof Error ? error.message : String(error)))
-        manVoiceRef.current = false // the browser's voice reads the rest of this visit
+        // Not set up on the server: the browser's voice for the rest of the visit. A busy moment
+        // (Groq's per-minute limit) only affects this answer; the next one tries Troy again.
+        if (error instanceof Error && error.message === 'speak 503') manVoiceRef.current = false
         speakWithBrowser(pieces.slice(i), id, i)
         return
       }
