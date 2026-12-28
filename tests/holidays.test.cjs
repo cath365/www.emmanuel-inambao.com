@@ -51,3 +51,9 @@ test('only first-time visitors get the holiday introduction', () => {
   assert.doesNotMatch(welcomeText(false, holiday), /New Year/)
   assert.match(welcomeText(false, holiday), /Welcome back/)
 })
+
+test('Troy greets on a holiday only', () => {
+  const { spokenHolidayGreeting } = load('src/lib/holidays.ts')
+  assert.match(spokenHolidayGreeting(holidayFor(new Date(2026, 11, 28))), /^Hi there, and welcome! Happy New Year in advance! .* Ask me anything about his work\.$/)
+  assert.equal(spokenHolidayGreeting(null), '')
+})

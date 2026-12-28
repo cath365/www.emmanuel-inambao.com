@@ -13,7 +13,7 @@ import { AGENT_IDLE_MS, STOP_COMMAND, isAndroid, isEchoOf, isIOS, isPhone, joinT
 // The 3D skill globe that moves with the voice. Loaded only when voice is used.
 const VoiceGlobe = dynamic(() => import('@/components/ui/SkillGlobe'), { ssr: false })
 import { useProfile } from '@/lib/profile'
-import { holidayFor, welcomeText } from '@/lib/holidays'
+import { holidayFor, spokenHolidayGreeting, welcomeText } from '@/lib/holidays'
 import { useServices } from '@/lib/services'
 import { useProjects } from '@/lib/projects'
 import { useSkills } from '@/lib/skills'
@@ -173,6 +173,8 @@ const WELCOME_MESSAGE: Message = {
 const CHAT_STORAGE_KEY = 'portfolio-chat-v1'
 // Set once a visitor has opened the chat: from then on they are greeted as someone coming back.
 const VISITED_KEY = 'portfolio-chat-visited'
+// Set the first time a visitor uses the mic: Troy's holiday greeting is for that first time only.
+const VOICE_GREETED_KEY = 'portfolio-voice-greeted'
 
 function visitorTimeZone() {
   try {
@@ -952,6 +954,23 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
 
   // Tapping the mic starts a voice conversation: the AI listens, answers aloud, and keeps
   // listening. Talking while it answers interrupts it.
+  // The first time a visitor ever taps the mic, on a holiday Troy greets them aloud. Later
+  // voice chats, and first ones on ordinary days, start quietly.
+  const greetFirstVoiceVisit = () => {
+    try {
+      if (localStorage.getItem(VOICE_GREETED_KEY)) return
+      localStorage.setItem(VOICE_GREETED_KEY, '1')
+    } catch {
+      return // storage blocked: no way to greet only once
+    }
+    const line = spokenHolidayGreeting(holidayFor(new Date(), visitorTimeZone()))
+    if (!line) return
+    // A moment after the mic opens, unless the visitor has already started talking.
+    window.setTimeout(() => {
+      if (listeningRef.current && !speakingRef.current && !isTypingRef.current) speak(line)
+    }, 600)
+  }
+
   const startVoiceChat = () => {
     // Android's built-in recognition relies on the phone's Google app and often hears nothing,
     // so Android (and browsers without recognition) use recorded voice instead.
@@ -965,6 +984,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     lastHeardRef.current = Date.now()
     quickEndsRef.current = 0
     setListening(true)
+    greetFirstVoiceVisit()
     if (recorded) {
       void startRecordedVoice()
       return

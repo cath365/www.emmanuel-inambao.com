@@ -97,3 +97,9 @@ export function welcomeText(isNewVisitor: boolean, holiday: Holiday | null) {
   if (!isNewVisitor) return 'Welcome back! 👋 Good to see you again. How can I help you today?'
   return holiday ? `Hi there, and welcome! 👋 ${holiday.wish}\n\n${NEW_INTRO}` : `Hi! 👋 ${NEW_INTRO}`
 }
+
+/** What Troy says the first time a visitor taps the mic on a holiday: short, as it is heard, not read. */
+export function spokenHolidayGreeting(holiday: Holiday | null) {
+  if (!holiday) return ''
+  return `Hi there, and welcome! ${holiday.wish} I'm Emmanuel's assistant. Ask me anything about his work.`
+}
