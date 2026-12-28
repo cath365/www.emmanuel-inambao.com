@@ -106,12 +106,19 @@ function voicePieces(chunks: string[], max = 190) {
   for (let rest of chunks) {
     while (rest.length > max) {
       const head = rest.slice(0, max)
-      const cut = Math.max(head.lastIndexOf(', '), head.lastIndexOf('; ')) + 1 || head.lastIndexOf(' ')
-      const at = cut > max / 3 ? cut : max
+      const comma = Math.max(head.lastIndexOf(', '), head.lastIndexOf('; ')) + 1
+      const space = head.lastIndexOf(' ')
+      const at = comma > max / 3 ? comma : space > max / 3 ? space : max
       pieces.push(rest.slice(0, at).trim())
       rest = rest.slice(at).trim()
     }
     if (rest) pieces.push(rest)
+  }
+  // The first sentence goes alone: a short piece comes back sooner, so the voice starts
+  // quickly while the rest is fetched.
+  const first = pieces[0]?.match(/^.+?[.!?](?=\s)/)?.[0]
+  if (first && first.length >= 12 && first.length < pieces[0].length) {
+    pieces.splice(0, 1, first.trim(), pieces[0].slice(first.length).trim())
   }
   return pieces
 }
