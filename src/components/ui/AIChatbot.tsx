@@ -13,6 +13,7 @@ import { AGENT_IDLE_MS, STOP_COMMAND, isAndroid, isEchoOf, isIOS, isPhone, joinT
 // The 3D skill globe that moves with the voice. Loaded only when voice is used.
 const VoiceGlobe = dynamic(() => import('@/components/ui/SkillGlobe'), { ssr: false })
 import { useProfile } from '@/lib/profile'
+import { holidayFor, welcomeText } from '@/lib/holidays'
 import { useServices } from '@/lib/services'
 import { useProjects } from '@/lib/projects'
 import { useSkills } from '@/lib/skills'
@@ -170,6 +171,22 @@ const WELCOME_MESSAGE: Message = {
 // comes back (or reloads) continues the same chat. It lives only in this browser
 // tab and is gone when the tab is closed.
 const CHAT_STORAGE_KEY = 'portfolio-chat-v1'
+// Set once a visitor has opened the chat: from then on they are greeted as someone coming back.
+const VISITED_KEY = 'portfolio-chat-visited'
+
+function visitorTimeZone() {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || ''
+  } catch {
+    return ''
+  }
+}
+
+// The visitor's own local date, as YYYY-MM-DD.
+function localDay(date = new Date()) {
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`
+}
 const MAX_STORED_MESSAGES = 60
 
 function isMessage(value: unknown): value is Message {
@@ -385,13 +402,17 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
   isTypingRef.current = isTyping
   const [showVoiceGlobe, setShowVoiceGlobe] = useState(false)
 
-  // Restore the conversation saved earlier in this tab.
+  // Restore the conversation saved earlier in this tab; a fresh chat gets a welcome that
+  // suits the visitor: a warm introduction (with a holiday wish on a holiday) the first time,
+  // a short "welcome back" afterwards.
   useEffect(() => {
+    let restoredChat = false
     try {
       const raw = sessionStorage.getItem(CHAT_STORAGE_KEY)
       if (raw) {
         const saved = JSON.parse(raw)
         if (Array.isArray(saved?.messages) && saved.messages.length && saved.messages.every(isMessage)) {
+          restoredChat = true
           setMessages(saved.messages)
           spokenCountRef.current = saved.messages.length
           if (typeof saved.voiceReplies === 'boolean') setVoiceReplies(saved.voiceReplies)
@@ -404,8 +425,27 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     } catch {
       // Unreadable or blocked storage: start a fresh chat.
     }
+    if (!restoredChat) {
+      let isNewVisitor = true
+      try {
+        isNewVisitor = !localStorage.getItem(VISITED_KEY)
+      } catch {
+        // storage blocked: treat as new
+      }
+      setMessages([{ ...WELCOME_MESSAGE, content: welcomeText(isNewVisitor, holidayFor(new Date(), visitorTimeZone())) }])
+    }
     restoredRef.current = true
   }, [])
+
+  // Opening the chat once makes the visitor a returning one for later visits.
+  useEffect(() => {
+    if (!isOpen) return
+    try {
+      localStorage.setItem(VISITED_KEY, '1')
+    } catch {
+      // storage blocked
+    }
+  }, [isOpen])
 
   // Save after every change, once the restore above has run.
   useEffect(() => {
@@ -1330,7 +1370,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         // In voice chat the AI answers in short spoken sentences and allows for misheard words.
-        body: JSON.stringify({ messages: conversation, voice: listeningRef.current }),
+        body: JSON.stringify({ messages: conversation, voice: listeningRef.current, today: localDay(), timeZone: visitorTimeZone() }),
       })
 
       if (response.ok) {

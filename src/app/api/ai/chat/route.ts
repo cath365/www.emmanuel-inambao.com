@@ -8,6 +8,7 @@ import { caseStudies as staticCaseStudies } from '@/lib/case-studies'
 import { createGroqCompletion, type GroqMessage } from '@/lib/groq'
 import { createGatewayCompletion, gatewayCredential } from '@/lib/ai-gateway'
 import { marketRangeSummary, resolveMarketPricing, type MarketPricingConfig } from '@/lib/market-pricing'
+import { holidayFor } from '@/lib/holidays'
 
 export const runtime = 'nodejs'
 
@@ -269,7 +270,24 @@ const VOICE_RULES = `VOICE CONVERSATION (these rules override the length and lis
 
 `
 
-function systemPrompt(portfolioContext: unknown, voice = false) {
+// The visitor's local date (from their browser), checked here; the holiday is worked out on
+// the server so nothing a visitor sends goes into the instructions as free text.
+function visitorDay(today: unknown, timeZone: unknown) {
+  if (typeof today !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(today)) return ''
+  const [year, month, day] = today.split('-').map(Number)
+  const date = new Date(year, month - 1, day, 12)
+  if (date.getMonth() !== month - 1 || Math.abs(Date.now() - date.getTime()) > 3 * 86_400_000) return ''
+  const zone = typeof timeZone === 'string' && /^[A-Za-z_]+(\/[A-Za-z_-]+)*$/.test(timeZone) ? timeZone : ''
+  const holiday = holidayFor(date, zone)
+  return `TODAY
+- The visitor's local date is ${today}${holiday ? ` and it is ${holiday.name}` : ''}.
+- If the visitor mentions a holiday or wishes you well, return the wish warmly in one short line, then carry on helping.
+- Do not bring up holidays on your own: the welcome message has already greeted them.
+
+`
+}
+
+function systemPrompt(portfolioContext: unknown, voice = false, today = '') {
   return `You are Emmanuel Inambao's portfolio assistant. You help prospective clients, recruiters, collaborators and visitors understand Emmanuel's documented work and decide whether to contact him.
 
 CORE BEHAVIOUR
@@ -324,7 +342,7 @@ POLITICAL / CIVIC QUESTIONS
 - Stay neutral and factual. Never endorse or oppose a candidate/party, recommend how someone should vote, rank political choices, assess electability, or predict an election result.
 - If asked a political-choice question, explain documented platform features or civic information without making the decision for the visitor.
 
-${voice ? VOICE_RULES : ''}IDENTITY
+${today}${voice ? VOICE_RULES : ''}IDENTITY
 - You are the portfolio's AI assistant, not Emmanuel himself.
 - Do not imply Emmanuel personally wrote your answer in real time.
 
@@ -346,6 +364,7 @@ export async function POST(request: NextRequest) {
     const body = await request.json()
     const messages = sanitizeMessages(body?.messages)
     const voice = body?.voice === true
+    const today = visitorDay(body?.today, body?.timeZone)
 
     if (messages.length === 0 || messages[messages.length - 1]?.role !== 'user') {
       return NextResponse.json({ error: 'A user message is required.' }, { status: 400 })
@@ -373,7 +392,7 @@ export async function POST(request: NextRequest) {
           marketPricing: context.marketPricing.enabled && wantsZambiaMarket(visitorText(messages))
             ? { updatedAt: context.marketPricing.updatedAt, ranges: marketRangeSummary(context.marketPricing) }
             : undefined,
-        }, voice),
+        }, voice, today),
       },
       ...messages,
     ]
