@@ -50,8 +50,17 @@ function speechRecognitionCtor(): SpeechRecognitionCtor | null {
   return w.SpeechRecognition || w.webkitSpeechRecognition || null
 }
 
-// The most natural-sounding English voice the browser offers.
-const PREFERRED_VOICES = [/natural/i, /neural/i, /google uk english female/i, /google us english/i, /samantha|karen|serena|moira|tessa/i, /microsoft (aria|jenny|libby|sonia|zira)/i]
+// A calm, warm man's English voice, the most natural the browser offers first.
+const MALE_NAMES = 'andrew|brian|guy|christopher|eric|roger|steffan|ryan|thomas|william|liam|davis|tony|jason|daniel|alex|aaron|arthur|fred|rishi|gordon|oliver|george|mark|david|james'
+const PREFERRED_VOICES = [
+  new RegExp(`(${MALE_NAMES}).*(natural|neural|online)`, 'i'),
+  new RegExp(`(natural|neural|online).*(${MALE_NAMES})`, 'i'),
+  /google uk english male/i,
+  /\bmale\b/i,
+  /en-(us|gb)-x-(iol|iom|rjs|gbd|gbb)/i, // Android's built-in male voices
+  new RegExp(`\\b(${MALE_NAMES})\\b`, 'i'),
+  /natural/i, /neural/i, /google us english/i,
+]
 
 function pickVoice(): SpeechSynthesisVoice | null {
   const voices = window.speechSynthesis.getVoices().filter(voice => /^en(-|_|$)/i.test(voice.lang))
