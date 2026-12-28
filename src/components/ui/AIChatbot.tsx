@@ -7,7 +7,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import Image from 'next/image'
 import { useRouter } from 'next/navigation'
 import dynamic from 'next/dynamic'
-import { canRecordVoice, startVoiceRecorder, transcribeSpeech, type VoiceRecorder } from '@/lib/voice-recorder'
+import { canRecordVoice, encodeWav, startVoiceRecorder, transcribeSpeech, type VoiceRecorder } from '@/lib/voice-recorder'
 import { AGENT_IDLE_MS, STOP_COMMAND, isAndroid, isEchoOf, isIOS, isPhone, joinTranscripts, recognitionLanguage, startMicLevel, voiceActivity, voiceWords } from '@/lib/voice-activity'
 
 // The 3D skill globe that moves with the voice. Loaded only when voice is used.
@@ -98,6 +98,27 @@ function speechChunks(text: string) {
   }
   if (current.trim()) chunks.push(current.trim())
   return chunks
+}
+
+/** The man's voice takes at most 200 characters a request: long sentences are cut at a comma or space. */
+function voicePieces(chunks: string[], max = 190) {
+  const pieces: string[] = []
+  for (let rest of chunks) {
+    while (rest.length > max) {
+      const head = rest.slice(0, max)
+      const cut = Math.max(head.lastIndexOf(', '), head.lastIndexOf('; ')) + 1 || head.lastIndexOf(' ')
+      const at = cut > max / 3 ? cut : max
+      pieces.push(rest.slice(0, at).trim())
+      rest = rest.slice(at).trim()
+    }
+    if (rest) pieces.push(rest)
+  }
+  return pieces
+}
+
+// A tenth of a second of silence, played during a tap so iPhones allow the voice to play later.
+function silentWav() {
+  return URL.createObjectURL(new Blob([encodeWav(new Float32Array(1600), 16000)], { type: 'audio/wav' }))
 }
 
 
@@ -342,8 +363,15 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       // storage blocked: no voice log
     }
   }, [])
+  // The man's voice (Groq) plays through one audio element; if it fails, the browser's own
+  // voice reads the answers for the rest of the visit.
+  const audioRef = useRef<HTMLAudioElement | null>(null)
+  const speechAbortRef = useRef<AbortController | null>(null)
+  const manVoiceRef = useRef(true)
+  const audioPlaying = () => Boolean(audioRef.current && !audioRef.current.paused && !audioRef.current.ended)
+  const synthBusy = () => typeof window !== 'undefined' && 'speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)
   // The speaking flag can stay set if a browser never reports the end of speech.
-  const aiIsSpeaking = () => speakingRef.current && typeof window !== 'undefined' && 'speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)
+  const aiIsSpeaking = () => speakingRef.current && (audioPlaying() || synthBusy())
   // Each send gets a number; an answer that arrives after a newer question is dropped.
   const sendGenRef = useRef(0)
   const isTypingRef = useRef(false)
@@ -388,7 +416,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
   // --- Voice
   useEffect(() => {
     setCanListen(Boolean(speechRecognitionCtor()) || canRecordVoice())
-    setCanSpeak(typeof window !== 'undefined' && 'speechSynthesis' in window)
+    setCanSpeak(typeof window !== 'undefined' && ('speechSynthesis' in window || typeof Audio !== 'undefined'))
     // Voices load asynchronously in Chrome; asking once starts the load.
     if ('speechSynthesis' in window) window.speechSynthesis.getVoices()
     return () => {
@@ -402,6 +430,10 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       recorderRef.current?.stop()
       if (idleTimerRef.current) window.clearInterval(idleTimerRef.current)
       if ('speechSynthesis' in window) window.speechSynthesis.cancel()
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      speechAbortRef.current?.abort()
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+      audioRef.current?.pause()
       voiceActivity.mode = 'idle'
     }
   }, [])
@@ -411,10 +443,16 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     stopFollowingWords()
     if (speakingRef.current) speechEndedAtRef.current = Date.now()
     speakingRef.current = false
-    if (typeof window !== 'undefined' && 'speechSynthesis' in window && (window.speechSynthesis.speaking || window.speechSynthesis.pending)) {
-      window.speechSynthesis.cancel()
-    }
+    silenceAll()
     setSpeaking(false)
+  }
+
+  // Stops any sound now playing, from either voice.
+  const silenceAll = () => {
+    speechAbortRef.current?.abort()
+    speechAbortRef.current = null
+    if (audioRef.current && !audioRef.current.paused) audioRef.current.pause()
+    if (synthBusy()) window.speechSynthesis.cancel()
   }
 
   const stopFollowingWords = () => {
@@ -424,7 +462,8 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
 
   // Moves the highlight at a normal speaking pace until the browser reports real word
   // positions, and pulses the globe on each new word.
-  const followWords = (chunk: string, id: number) => {
+  // With the man's voice, progress() gives how far through the audio it is (0 to 1).
+  const followWords = (chunk: string, id: number, progress?: () => number | null) => {
     stopFollowingWords()
     boundarySeenRef.current = false
     const startedAt = Date.now()
@@ -435,7 +474,13 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
         stopFollowingWords()
         return
       }
-      const at = Math.min(chunk.length - 1, Math.floor(((Date.now() - startedAt) / 1000) * charsPerSecond))
+      const played = progress?.()
+      const at = Math.min(
+        chunk.length - 1,
+        typeof played === 'number' && Number.isFinite(played)
+          ? Math.floor(played * chunk.length)
+          : Math.floor(((Date.now() - startedAt) / 1000) * charsPerSecond)
+      )
       const wordStart = chunk.lastIndexOf(' ', at) + 1
       if (wordStart !== lastWordStart) {
         lastWordStart = wordStart
@@ -445,17 +490,121 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     }, 90)
   }
 
+  // A piece of the answer starts being heard: the globe shows it.
+  const pieceStarted = (chunk: string, index: number, id: number) => {
+    if (speechIdRef.current !== id) return
+    setVoiceAi(chunk)
+    setVoiceCharIdx(0)
+    if (index === 0) {
+      setSpeaking(true)
+      voiceActivity.kick = 0.6
+    }
+  }
+
+  const speechDone = (id: number) => {
+    stopFollowingWords()
+    // A cancelled older answer must not end the state of the one now playing.
+    if (speechIdRef.current !== id) return
+    speakingRef.current = false
+    speechEndedAtRef.current = Date.now()
+    lastHeardRef.current = Date.now() // quiet time is counted from the end of the answer
+    setSpeaking(false)
+  }
+
   const speak = (content: string) => {
-    if (!('speechSynthesis' in window)) return
-    const synth = window.speechSynthesis
-    synth.cancel()
     const chunks = speechChunks(speakableText(content))
     if (!chunks.length) return
+    silenceAll()
     const id = ++speechIdRef.current
     spokenTextRef.current = chunks.join(' ')
     speakingRef.current = true
+    if (manVoiceRef.current && typeof Audio !== 'undefined') void speakWithManVoice(voicePieces(chunks), id)
+    else speakWithBrowser(chunks, id, 0)
+  }
+
+  // Plays one piece through the audio element. Resolves true when it played to the end.
+  const playPiece = (audio: HTMLAudioElement, url: string, chunk: string, index: number, id: number) =>
+    new Promise<boolean>(resolve => {
+      let finished = false
+      const check = window.setInterval(() => {
+        if (speechIdRef.current !== id) finish(false) // interrupted
+      }, 150)
+      const finish = (ok: boolean) => {
+        if (finished) return
+        finished = true
+        window.clearInterval(check)
+        audio.onended = null
+        audio.onerror = null
+        resolve(ok)
+      }
+      audio.onended = () => finish(true)
+      audio.onerror = () => finish(false)
+      audio.src = url
+      audio
+        .play()
+        .then(() => {
+          if (speechIdRef.current !== id) return
+          pieceStarted(chunk, index, id)
+          followWords(chunk, id, () => (audio.duration ? audio.currentTime / audio.duration : null))
+        })
+        .catch(() => finish(false))
+    })
+
+  // The calm man's voice from Groq, the same on every device. The next piece is fetched
+  // while the current one plays, so there is no gap between sentences.
+  const speakWithManVoice = async (pieces: string[], id: number) => {
+    const controller = new AbortController()
+    speechAbortRef.current = controller
+    const audio = audioRef.current || (audioRef.current = new Audio())
+    const fetchPiece = (text: string) =>
+      fetch('/api/ai/speak', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ text }),
+        signal: controller.signal,
+      }).then(response => {
+        if (!response.ok) throw new Error('speak ' + response.status)
+        return response.blob()
+      })
+    let next: Promise<Blob> | null = fetchPiece(pieces[0])
+    for (let i = 0; i < pieces.length; i++) {
+      let blob: Blob
+      try {
+        blob = await (next as Promise<Blob>)
+      } catch (error) {
+        if (speechIdRef.current !== id) return
+        logVoice('man voice failed: ' + (error instanceof Error ? error.message : String(error)))
+        manVoiceRef.current = false // the browser's voice reads the rest of this visit
+        speakWithBrowser(pieces.slice(i), id, i)
+        return
+      }
+      if (speechIdRef.current !== id) return
+      next = i + 1 < pieces.length ? fetchPiece(pieces[i + 1]) : null
+      next?.catch(() => {}) // handled when it is awaited above
+      const url = URL.createObjectURL(blob)
+      const played = await playPiece(audio, url, pieces[i], i, id)
+      URL.revokeObjectURL(url)
+      if (speechIdRef.current !== id) return
+      if (!played) {
+        // The browser would not play the audio (for example before any tap): use its own voice.
+        logVoice('man voice could not play; using the browser voice')
+        speakWithBrowser(pieces.slice(i), id, i)
+        return
+      }
+    }
+    speechDone(id)
+  }
+
+  const speakWithBrowser = (chunks: string[], id: number, firstIndex: number) => {
+    if (!('speechSynthesis' in window)) {
+      speechDone(id)
+      return
+    }
+    const synth = window.speechSynthesis
+    synth.cancel()
     const voice = pickVoice()
-    chunks.forEach((chunk, index) => {
+    chunks.forEach((chunk, offset) => {
+      const index = firstIndex + offset
       const utterance = new SpeechSynthesisUtterance(chunk)
       if (voice) {
         utterance.voice = voice
@@ -465,13 +614,8 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       utterance.pitch = 1
       utterance.onstart = () => {
         if (speechIdRef.current !== id) return
-        setVoiceAi(chunk) // the globe shows the words being read out
-        setVoiceCharIdx(0)
+        pieceStarted(chunk, index, id)
         followWords(chunk, id)
-        if (index === 0) {
-          setSpeaking(true)
-          voiceActivity.kick = 0.6
-        }
       }
       // Each spoken word makes the globe pulse and moves the highlight. Browsers that report
       // no word events (Chrome on Android) get the estimate from followWords instead.
@@ -484,18 +628,9 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
         setVoiceCharIdx(event.charIndex)
       }
       utterance.onend = stopFollowingWords
-      if (index === chunks.length - 1) {
-        const done = () => {
-          stopFollowingWords()
-          // A cancelled older answer must not end the state of the one now playing.
-          if (speechIdRef.current !== id) return
-          speakingRef.current = false
-          speechEndedAtRef.current = Date.now()
-          lastHeardRef.current = Date.now() // quiet time is counted from the end of the answer
-          setSpeaking(false)
-        }
-        utterance.onend = done
-        utterance.onerror = done
+      if (offset === chunks.length - 1) {
+        utterance.onend = () => speechDone(id)
+        utterance.onerror = () => speechDone(id)
       }
       synth.speak(utterance)
     })
@@ -521,6 +656,17 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       const silent = new SpeechSynthesisUtterance(' ')
       silent.volume = 0
       window.speechSynthesis.speak(silent)
+    }
+    // Safari only lets an audio element play later if it first played during a tap.
+    if (!isAndroid() && typeof Audio !== 'undefined' && !audioRef.current) {
+      const audio = new Audio()
+      audioRef.current = audio
+      const url = silentWav()
+      audio.src = url
+      audio
+        .play()
+        .catch(() => {})
+        .finally(() => URL.revokeObjectURL(url))
     }
   }
 
