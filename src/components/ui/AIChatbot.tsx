@@ -276,22 +276,23 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
   const lastResultAtRef = useRef(0)
   const loudMsRef = useRef(0)
   const watchdogRef = useRef<number | null>(null)
-  // Voice log for troubleshooting on a real phone: open the site with ?voicedebug=1.
-  const [voiceLog, setVoiceLog] = useState<string[] | null>(null)
+  // Voice log for troubleshooting, in the browser console only: open the site with
+  // ?voicedebug=1 (and ?voicedebug=0 to turn it off).
   const voiceDebugRef = useRef(false)
   const logVoice = (line: string) => {
-    if (!voiceDebugRef.current) return
-    const time = new Date().toTimeString().slice(3, 8)
-    setVoiceLog(prev => [...(prev || []), time + ' ' + line].slice(-14))
+    if (voiceDebugRef.current) console.info('[voice]', line)
   }
+  // The conversation shown on the voice globe: what the visitor said, and the part of the
+  // answer the AI is reading out now.
+  const [voiceYou, setVoiceYou] = useState('')
+  const [voiceAi, setVoiceAi] = useState('')
   useEffect(() => {
     try {
       if (/[?&]voicedebug=1/.test(window.location.search)) sessionStorage.setItem('voice-debug', '1')
       if (/[?&]voicedebug=0/.test(window.location.search)) sessionStorage.removeItem('voice-debug')
       if (sessionStorage.getItem('voice-debug') === '1') {
         voiceDebugRef.current = true
-        const hasRecognition = Boolean(speechRecognitionCtor())
-        setVoiceLog(['phone: ' + isPhone() + ', voice input: ' + hasRecognition + ', speech: ' + ('speechSynthesis' in window) + ', lang: ' + navigator.language])
+        console.info('[voice]', 'phone: ' + isPhone() + ', voice input: ' + Boolean(speechRecognitionCtor()) + ', lang: ' + navigator.language)
       }
     } catch {
       // storage blocked: no voice log
@@ -389,9 +390,10 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       }
       utterance.rate = 0.95 // a little slower than normal: calm and clear
       utterance.pitch = 1
-      if (index === 0) {
-        utterance.onstart = () => {
-          if (speechIdRef.current !== id) return
+      utterance.onstart = () => {
+        if (speechIdRef.current !== id) return
+        setVoiceAi(chunk) // the globe shows the words being read out
+        if (index === 0) {
           setSpeaking(true)
           voiceActivity.kick = 0.6
         }
@@ -466,6 +468,8 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     }
     logVoice((STOP_COMMAND.test(text) ? 'stop command: ' : 'sent: ') + JSON.stringify(text))
     stopSpeaking()
+    setVoiceYou(text)
+    setVoiceAi('')
     setInput('')
     lastHeardRef.current = Date.now()
     if (!STOP_COMMAND.test(text)) handleSendRef.current(text, { interrupt: true })
@@ -725,6 +729,8 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     if (watchdogRef.current) window.clearInterval(watchdogRef.current)
     watchdogRef.current = null
     setVoiceNote('')
+    setVoiceYou('')
+    setVoiceAi('')
     setListening(false)
     setInput('')
     if (message) setMicError(message)
@@ -1504,14 +1510,22 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                   className="absolute inset-0 z-10 overflow-hidden bg-gradient-to-b from-slate-950 via-slate-900 to-slate-950"
                 >
                   <VoiceGlobe categories={skillCategories} voice />
-                  <div className="pointer-events-none absolute bottom-3 left-0 right-0 px-4 text-center" aria-live="polite">
-                    <p className="text-xs font-semibold uppercase tracking-[0.2em] text-white/85">
-                      {speaking ? 'Speaking…' : listening && input ? 'Listening…' : isTyping ? 'Thinking…' : listening ? 'Listening…' : ''}
+                  <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-gradient-to-t from-slate-950/95 via-slate-950/70 to-transparent px-4 pb-3 pt-12 text-center" aria-live="polite">
+                    {/* What the visitor said: live while they talk, then the question that was sent. */}
+                    {(listening && input) || voiceYou ? (
+                      <p className="mx-auto mb-2 line-clamp-2 max-w-[90%] text-sm italic text-emerald-200/90">
+                        “{listening && input ? input : voiceYou}”
+                      </p>
+                    ) : null}
+                    {/* The AI's answer, the part being read out now. */}
+                    {speaking && voiceAi && (
+                      <p className="mx-auto mb-2 line-clamp-4 max-w-[95%] text-[15px] font-medium leading-snug text-violet-100">{voiceAi}</p>
+                    )}
+                    <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/70">
+                      {speaking ? 'Speaking…' : listening && input ? 'Listening…' : isTyping ? 'Thinking…' : voiceNote || (listening ? 'Listening…' : '')}
                     </p>
-                    {listening && input && <p className="mt-1 line-clamp-2 text-sm text-white/70">{input}</p>}
-                    {listening && !input && voiceNote && <p className="mt-1 text-sm text-white/70">{voiceNote}</p>}
-                    {listening && !input && !voiceNote && (speaking || isTyping) && (
-                      <p className="mt-1 text-[11px] text-white/55">Talk any time to interrupt · tap the mic to end</p>
+                    {listening && !input && (speaking || isTyping) && (
+                      <p className="mt-1 text-[11px] text-white/50">Talk any time to interrupt · tap the mic to end</p>
                     )}
                   </div>
                 </motion.div>
@@ -1642,11 +1656,6 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
                 </motion.button>
               </form>
               {micError && <p className="mt-2 text-xs text-red-600 dark:text-red-300" role="alert">{micError}</p>}
-              {voiceLog && (
-                <pre className="mt-2 max-h-40 overflow-y-auto whitespace-pre-wrap rounded bg-gray-100 p-2 text-[10px] leading-snug text-gray-700 dark:bg-gray-900 dark:text-gray-300">
-                  {'Voice log\n' + voiceLog.join('\n')}
-                </pre>
-              )}
             </div>
           </motion.div>
         )}
