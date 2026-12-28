@@ -56,6 +56,8 @@ export async function POST(request: Request) {
     })
     if (!response.ok) {
       console.error('speak: provider error', response.status, (await response.text()).slice(0, 300))
+      // Groq's usage limit for the voice: the chat uses the browser's voice meanwhile.
+      if (response.status === 429) return json({ error: 'voice_limit_reached' }, 429)
       return json({ error: 'provider_error' }, 502)
     }
     const audio = await response.arrayBuffer()
