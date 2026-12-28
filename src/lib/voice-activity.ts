@@ -85,7 +85,7 @@ export function recognitionLanguage(preferred = typeof navigator === 'undefined'
 export function isPhone() {
   if (typeof navigator === 'undefined') return false
   const ua = navigator.userAgent || ''
-  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+  return /Android|iPhone|iPad|iPod|Mobile/i.test(ua) || (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1) || androidInDesktopMode()
 }
 
 // iPhone and iPad only let speech play after a tap; other browsers need no unlock.
@@ -112,6 +112,16 @@ export function joinTranscripts(parts: string[]) {
   return text
 }
 
+// Chrome's "Desktop site" mode on Android reports a Linux computer; a touch screen on Linux
+// (that is not a Chromebook) gives it away.
+function androidInDesktopMode() {
+  if (typeof navigator === 'undefined') return false
+  const ua = navigator.userAgent || ''
+  return /Linux/.test(ua) && !/CrOS|Android/.test(ua) && navigator.maxTouchPoints > 1
+}
+
 export function isAndroid() {
-  return typeof navigator !== 'undefined' && /Android/i.test(navigator.userAgent || '')
+  if (typeof navigator === 'undefined') return false
+  const hints = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
+  return /Android/i.test(navigator.userAgent || '') || hints?.platform === 'Android' || androidInDesktopMode()
 }

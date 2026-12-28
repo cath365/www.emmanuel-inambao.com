@@ -272,6 +272,10 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
   const recorderRef = useRef<VoiceRecorder | null>(null)
   const idleTimerRef = useRef<number | null>(null)
   const [voiceNote, setVoiceNote] = useState('')
+  // Watches for the browser's recognition hearing sound but returning no words.
+  const lastResultAtRef = useRef(0)
+  const loudMsRef = useRef(0)
+  const watchdogRef = useRef<number | null>(null)
   // Voice log for troubleshooting on a real phone: open the site with ?voicedebug=1.
   const [voiceLog, setVoiceLog] = useState<string[] | null>(null)
   const voiceDebugRef = useRef(false)
@@ -481,6 +485,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
           if (session !== sessionIdRef.current) return
           logVoice('speech detected')
           lastHeardRef.current = Date.now()
+          setInput('')
           setVoiceNote('Hearing you…')
         },
         onSentence: async (wav, durationMs) => {
@@ -526,6 +531,24 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     }
   }
 
+  // When the browser's own recognition fails (Chrome on Android often cannot reach its
+  // speech service), voice chat carries on with recorded voice instead of stopping.
+  const switchToRecordedVoice = (reason: string) => {
+    if (!listeningRef.current || !canRecordVoice()) return false
+    logVoice('switching to recorded voice (' + reason + ')')
+    sessionIdRef.current++
+    recognitionRef.current?.abort()
+    recognitionRef.current = null
+    micStopRef.current?.()
+    micStopRef.current = null
+    if (watchdogRef.current) window.clearInterval(watchdogRef.current)
+    watchdogRef.current = null
+    setInput('')
+    setVoiceNote('Sorry, please say that again.')
+    void startRecordedVoice()
+    return true
+  }
+
   const startRecognition = (first = false): boolean => {
     const Recognition = speechRecognitionCtor()
     if (!Recognition) return false
@@ -549,6 +572,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       if (session !== sessionIdRef.current) return
       const parts: string[] = []
       let allFinal = true
+      lastResultAtRef.current = Date.now()
       for (let i = consumed; i < event.results.length; i++) {
         parts.push(event.results[i][0].transcript)
         if (!event.results[i].isFinal) allFinal = false
@@ -589,6 +613,7 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
         endVoiceChat('Voice input is not available for your language in this browser. Please type your message.')
         return
       }
+      if (event.error !== 'not-allowed' && switchToRecordedVoice(event.error)) return
       if (event.error === 'not-allowed' || event.error === 'service-not-allowed') {
         endVoiceChat(first
           ? 'Microphone access is blocked. Allow it in your browser settings, or type your message.'
@@ -666,6 +691,19 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
       if (listeningRef.current) micStopRef.current = stop
       else stop()
     })
+    // If the visitor has been talking for 3 seconds and the browser has returned no words,
+    // its recognition is not working here: switch to recorded voice.
+    lastResultAtRef.current = Date.now()
+    loudMsRef.current = 0
+    watchdogRef.current = window.setInterval(() => {
+      if (!listeningRef.current || recorderRef.current || !micStopRef.current) return
+      if (aiIsSpeaking() || Date.now() - lastResultAtRef.current < 2000) {
+        loudMsRef.current = 0
+        return
+      }
+      if (voiceActivity.level > 0.3) loudMsRef.current += 500
+      if (loudMsRef.current >= 3000) switchToRecordedVoice('no words from the browser')
+    }, 500)
   }
 
   function endVoiceChat(message = '') {
@@ -679,6 +717,8 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
     recorderRef.current = null
     if (idleTimerRef.current) window.clearInterval(idleTimerRef.current)
     idleTimerRef.current = null
+    if (watchdogRef.current) window.clearInterval(watchdogRef.current)
+    watchdogRef.current = null
     setVoiceNote('')
     setListening(false)
     setInput('')
