@@ -10,8 +10,9 @@ export const dynamic = 'force-dynamic'
 
 const MAX_BYTES = 2_000_000 // about a minute of 16 kHz mono WAV; a sentence is far less
 const MODEL = process.env.GROQ_TRANSCRIBE_MODEL?.trim() || 'whisper-large-v3' // more accurate than the turbo model, slightly slower
-const PROMPT =
-  "A visitor talks to Emmanuel Inambao's portfolio assistant about his projects, ESP32, IoT, robotics, websites, mobile apps, prices or hiring him."
+// Only the name: a longer list of topics makes Whisper invent sentences about them when it
+// hears music or noise.
+const PROMPT = 'Emmanuel Inambao.'
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 }

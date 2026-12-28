@@ -142,8 +142,18 @@ export function looksLikeNoise(text: string) {
     counts[key] = (counts[key] || 0) + 1
     if (counts[key] >= 3) return true
   }
+  // Over music Whisper makes up sentences around one word ("ESP32 is a production of
+  // ESP32"): a word that is a third of a short text, or comes back three times, is not speech.
+  const seen: Record<string, number> = {}
+  for (const word of words) {
+    if (word.length < 3 || COMMON_WORDS.has(word)) continue
+    seen[word] = (seen[word] || 0) + 1
+    if (seen[word] >= 3 || (words.length <= 12 && seen[word] >= 2 && seen[word] / words.length >= 0.3)) return true
+  }
   return false
 }
+
+const COMMON_WORDS = new Set(['the', 'and', 'you', 'are', 'for', 'that', 'this', 'what', 'can', 'how', 'with', 'his', 'him', 'does', 'have', 'yes', 'not', 'very', 'much', 'really', 'okay', 'please', 'hello', 'thank', 'thanks'])
 
 type Segment = { text?: unknown; no_speech_prob?: unknown; avg_logprob?: unknown }
 

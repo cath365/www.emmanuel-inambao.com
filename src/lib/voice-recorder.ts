@@ -33,6 +33,7 @@ export function createSpeechDetector(options: SpeechDetectorOptions = {}) {
   let startedDuringAi = false
   let pausedInClip = false // a real speaker pauses between phrases; music does not
   let clipLevel = 0
+  let clipSquares = 0
   let clipFrames = 0
 
   const threshold = () => {
@@ -78,14 +79,19 @@ export function createSpeechDetector(options: SpeechDetectorOptions = {}) {
           totalMs = loudRun * frameMs
           pausedInClip = false
           clipLevel = 0
+          clipSquares = 0
           clipFrames = 0
           return 'start'
         }
         return null
       }
       totalMs += frameMs
-      clipLevel += rms
-      clipFrames++
+      if (rms > limit * 0.5) {
+        // Only the sounding part counts towards how steady the clip is, not the silence after it.
+        clipLevel += rms
+        clipSquares += rms * rms
+        clipFrames++
+      }
       if (rms > limit * 0.75) {
         quietMs = 0
         speechMs += frameMs
@@ -103,6 +109,16 @@ export function createSpeechDetector(options: SpeechDetectorOptions = {}) {
       if (quietMs >= endMs || totalMs >= maxMs) {
         inSpeech = false
         loudRun = 0
+        // A voice rises and falls with every syllable; music and machines hold a steady level.
+        // A long clip that barely varies is noise (measured: a recorded voice 0.38, steady music 0.17).
+        if (clipFrames * frameMs >= 1200) {
+          const mean = clipLevel / clipFrames
+          const spread = Math.sqrt(Math.max(0, clipSquares / clipFrames - mean * mean))
+          if (spread / mean < 0.25) {
+            floor = Math.max(floor, mean * 0.8)
+            return 'noise'
+          }
+        }
         // Over the AI's voice, only a clear phrase counts.
         return speechMs >= (startedDuringAi ? minSpeechMs * 2 : minSpeechMs) ? 'end' : 'drop'
       }

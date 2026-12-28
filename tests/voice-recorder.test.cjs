@@ -21,10 +21,13 @@ function run(detector, levels) {
   return levels.map(level => detector.push(level, FRAME)).filter(Boolean)
 }
 const repeat = (level, ms) => Array(Math.ceil(ms / FRAME)).fill(level)
+// A voice rises and falls with each syllable (variation about 0.35).
+const SYLLABLES = [1.2, 1.4, 0.55, 1.0, 1.3, 0.5] // syllables last about two frames
+const talk = (level, ms) => Array.from({ length: Math.ceil(ms / FRAME) }, (_, i) => level * SYLLABLES[i % SYLLABLES.length])
 
 test('a spoken sentence between quiet stretches is cut out once', () => {
   const d = createSpeechDetector()
-  const events = run(d, [...repeat(0.004, 1000), ...repeat(0.12, 1500), ...repeat(0.004, 1200)])
+  const events = run(d, [...repeat(0.004, 1000), ...talk(0.12, 1500), ...repeat(0.004, 1200)])
   assert.deepEqual(events, ['start', 'end'])
 })
 
@@ -36,7 +39,7 @@ test('a short click is dropped, room noise never starts speech', () => {
 
 test('a short pause inside a sentence does not end it', () => {
   const d = createSpeechDetector()
-  const events = run(d, [...repeat(0.004, 800), ...repeat(0.1, 800), ...repeat(0.004, 400), ...repeat(0.1, 800), ...repeat(0.004, 1200)])
+  const events = run(d, [...repeat(0.004, 800), ...talk(0.1, 800), ...repeat(0.004, 400), ...talk(0.1, 800), ...repeat(0.004, 1200)])
   assert.deepEqual(events, ['start', 'end'])
 })
 
@@ -47,12 +50,12 @@ test("while the AI talks, its voice from the speaker is not taken for the visito
   // The assistant's voice at a steady level: no speech.
   assert.deepEqual(run(d, repeat(0.05, 3000)), [])
   // The visitor talks over it, clearly louder: speech.
-  assert.deepEqual(run(d, [...repeat(0.2, 1000), ...repeat(0.05, 1200)]), ['start', 'end'])
+  assert.deepEqual(run(d, [...talk(0.2, 1000), ...repeat(0.05, 1200)]), ['start', 'end'])
 })
 
 test('a long sentence with natural pauses is cut at the limit', () => {
   const d = createSpeechDetector({ maxMs: 3000 })
-  const talking = [...repeat(0.1, 900), ...repeat(0.004, 340), ...repeat(0.1, 900), ...repeat(0.004, 340), ...repeat(0.1, 1500)]
+  const talking = [...talk(0.1, 900), ...repeat(0.004, 340), ...talk(0.1, 900), ...repeat(0.004, 340), ...talk(0.1, 1500)]
   assert.deepEqual(run(d, [...repeat(0.004, 800), ...talking]), ['start', 'end', 'start'])
 })
 
@@ -63,7 +66,21 @@ test('music with no pause is noise, not a sentence, and the visitor can still ta
   // The same music goes on: it no longer starts anything.
   assert.deepEqual(run(d, repeat(0.06, 6000)), [])
   // The visitor speaks up, clearly above the music, then stops.
-  assert.deepEqual(run(d, [...repeat(0.25, 1500), ...repeat(0.06, 1500)]), ['start', 'end'])
+  assert.deepEqual(run(d, [...talk(0.25, 1500), ...repeat(0.06, 1500)]), ['start', 'end'])
+})
+
+test('steady music with short dips (a beat) is noise, a varied voice is not', () => {
+  const beat = Array.from({ length: Math.ceil(4000 / FRAME) }, (_, i) => (i % 6 === 5 ? 0.003 : 0.08 + (i % 2) * 0.01))
+  assert.deepEqual(run(createSpeechDetector(), [...repeat(0.004, 800), ...beat, ...repeat(0.004, 1200)]), ['start', 'noise'])
+  assert.deepEqual(run(createSpeechDetector(), [...repeat(0.004, 800), ...talk(0.08, 4000), ...repeat(0.004, 1200)]), ['start', 'end'])
+})
+
+test('Whisper inventing sentences around one word is noise', () => {
+  const { looksLikeNoise } = load('src/lib/voice-activity.ts')
+  assert.equal(looksLikeNoise('ESP32 is a production of ESP32.'), true)
+  assert.equal(looksLikeNoise('ESP32 is a project that is being developed by ESP32, a company that is working on a project called ESP32.'), true)
+  assert.equal(looksLikeNoise('Can Emmanuel build an ESP32 weather station?'), false)
+  assert.equal(looksLikeNoise('Does he do robotics? I love robotics.'), false)
 })
 
 test('Whisper parts marked as not speech are left out', () => {
@@ -106,5 +123,5 @@ test("over the AI's voice, a short sound is dropped but a clear phrase counts", 
   d.setAiSpeaking(true)
   run(d, repeat(0.05, 1000))
   assert.deepEqual(run(d, [...repeat(0.3, 500), ...repeat(0.05, 1200)]), ['start', 'drop'])
-  assert.deepEqual(run(d, [...repeat(0.3, 1200), ...repeat(0.05, 1200)]), ['start', 'end'])
+  assert.deepEqual(run(d, [...talk(0.3, 1200), ...repeat(0.05, 1200)]), ['start', 'end'])
 })
