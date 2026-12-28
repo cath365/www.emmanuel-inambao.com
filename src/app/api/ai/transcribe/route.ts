@@ -53,7 +53,7 @@ export async function POST(request: Request) {
   form.append('response_format', 'json')
   form.append('temperature', '0')
   form.append('prompt', PROMPT)
-  const lang = new URL(request.url).searchParams.get('lang')
+  const lang = request.headers.get('x-voice-lang') || new URL(request.url).searchParams.get('lang')
   if (lang && /^[a-z]{2}$/.test(lang)) form.append('language', lang)
 
   try {

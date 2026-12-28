@@ -226,9 +226,10 @@ export async function startVoiceRecorder(events: VoiceRecorderEvents): Promise<V
 export async function transcribeSpeech(wav: Blob): Promise<string | null> {
   try {
     const lang = (navigator.language || '').slice(0, 2).toLowerCase()
-    const response = await fetch('/api/ai/transcribe' + (/^[a-z]{2}$/.test(lang) ? `?lang=${lang}` : ''), {
+    const response = await fetch('/api/ai/transcribe', {
       method: 'POST',
-      headers: { 'Content-Type': 'audio/wav' },
+      // The language goes in a header so the address matches BotID's protected path exactly.
+      headers: { 'Content-Type': 'audio/wav', ...(/^[a-z]{2}$/.test(lang) ? { 'X-Voice-Lang': lang } : {}) },
       body: wav,
     })
     if (!response.ok) return null
