@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getClientIP, rateLimit } from '@/lib/rate-limit'
+import { looksLikeNoise } from '@/lib/voice-activity'
 
 // Speech to text for the chat's voice conversation on phones, where the browser's own
 // speech recognition often returns nothing. The audio goes to Groq's Whisper model and is
@@ -11,9 +12,6 @@ const MAX_BYTES = 2_000_000 // about a minute of 16 kHz mono WAV; a sentence is 
 const MODEL = process.env.GROQ_TRANSCRIBE_MODEL?.trim() || 'whisper-large-v3-turbo'
 const PROMPT =
   "A visitor talks to Emmanuel Inambao's portfolio assistant about his projects, ESP32, IoT, robotics, websites, mobile apps, prices or hiring him."
-// Whisper sometimes "hears" these in silence or background noise.
-const NOISE_ONLY = /^(thanks? (you )?for watching[.!]?|thank you[.!]?|you[.!]?|bye[.!]?|\.+|…|♪+|subtitles? by .*)$/i
-
 function json(body: unknown, status = 200) {
   return NextResponse.json(body, { status, headers: { 'Cache-Control': 'no-store' } })
 }
@@ -68,7 +66,7 @@ export async function POST(request: Request) {
     }
     const payload = await response.json()
     const text = typeof payload?.text === 'string' ? payload.text.trim() : ''
-    return json({ text: NOISE_ONLY.test(text) ? '' : text.slice(0, 500) })
+    return json({ text: looksLikeNoise(text) ? '' : text.slice(0, 500) })
   } catch (error) {
     console.error('transcribe: request failed', error instanceof Error ? error.message : error)
     return json({ error: 'provider_error' }, 502)

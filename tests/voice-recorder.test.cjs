@@ -67,3 +67,20 @@ test('audio is packed as 16 kHz mono WAV', () => {
   assert.equal(view.getUint32(40, true), 16000 * 2)
   assert.equal(buffer.byteLength, 44 + 32000)
 })
+
+test('Whisper noise and loops are not taken as speech', () => {
+  const { looksLikeNoise } = load('src/lib/voice-activity.ts')
+  assert.equal(looksLikeNoise('And now, the link to the information and the information and the information and information to the topic.'), true)
+  assert.equal(looksLikeNoise('Thanks for watching!'), true)
+  assert.equal(looksLikeNoise('What can Emmanuel build for my business?'), false)
+  assert.equal(looksLikeNoise('Thank you very much.'), false)
+})
+
+test("over the AI's voice, a short sound is dropped but a clear phrase counts", () => {
+  const d = createSpeechDetector()
+  run(d, repeat(0.004, 800))
+  d.setAiSpeaking(true)
+  run(d, repeat(0.05, 1000))
+  assert.deepEqual(run(d, [...repeat(0.3, 500), ...repeat(0.05, 1200)]), ['start', 'drop'])
+  assert.deepEqual(run(d, [...repeat(0.3, 1200), ...repeat(0.05, 1200)]), ['start', 'end'])
+})

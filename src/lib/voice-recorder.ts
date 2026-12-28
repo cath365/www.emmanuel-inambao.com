@@ -29,10 +29,12 @@ export function createSpeechDetector(options: SpeechDetectorOptions = {}) {
   let quietMs = 0
   let speechMs = 0
   let totalMs = 0
+  let startedDuringAi = false
 
   const threshold = () => {
     const base = Math.max(0.018, floor * 3)
-    return aiSpeaking ? Math.max(base, aiLevel * 1.5) : base
+    // A phone speaker is close to its mic, so the visitor must be much louder than the AI.
+    return aiSpeaking ? Math.max(base * 1.5, aiLevel * 2.2) : base
   }
 
   return {
@@ -66,6 +68,7 @@ export function createSpeechDetector(options: SpeechDetectorOptions = {}) {
         loudRun = rms > limit ? loudRun + 1 : 0
         if (loudRun >= startFrames) {
           inSpeech = true
+          startedDuringAi = aiSpeaking
           quietMs = 0
           speechMs = loudRun * frameMs
           totalMs = loudRun * frameMs
@@ -83,7 +86,8 @@ export function createSpeechDetector(options: SpeechDetectorOptions = {}) {
       if (quietMs >= endMs || totalMs >= maxMs) {
         inSpeech = false
         loudRun = 0
-        return speechMs >= minSpeechMs ? 'end' : 'drop'
+        // Over the AI's voice, only a clear phrase counts.
+        return speechMs >= (startedDuringAi ? minSpeechMs * 2 : minSpeechMs) ? 'end' : 'drop'
       }
       return null
     },

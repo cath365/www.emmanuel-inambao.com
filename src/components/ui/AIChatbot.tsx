@@ -502,6 +502,11 @@ export default function AIChatbot({ floatingVisible = true }: { floatingVisible?
             return
           }
           logVoice('heard: ' + JSON.stringify(text))
+          // A one-word scrap heard over the AI's voice is most likely its own voice or noise.
+          if (text && aiIsSpeaking() && voiceWords(text).length < 2 && !STOP_COMMAND.test(text)) {
+            logVoice('ignored: too short while the AI talks')
+            return
+          }
           if (text) {
             setMicError('')
             handleHeard(text)

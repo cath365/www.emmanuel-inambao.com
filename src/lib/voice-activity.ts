@@ -125,3 +125,20 @@ export function isAndroid() {
   const hints = (navigator as Navigator & { userAgentData?: { platform?: string } }).userAgentData
   return /Android/i.test(navigator.userAgent || '') || hints?.platform === 'Android' || androidInDesktopMode()
 }
+
+// Whisper sometimes "hears" these in silence or background noise.
+const NOISE_ONLY = /^(thanks? (you )?for watching[.!]?|thank you[.!]?|you[.!]?|bye[.!]?|\.+|…|♪+|subtitles? by .*)$/i
+
+// Whisper sometimes loops on noise ("the information and the information and the
+// information"): a three-word run that comes back three times is not speech.
+export function looksLikeNoise(text: string) {
+  if (NOISE_ONLY.test(text)) return true
+  const words = text.toLowerCase().replace(/[^a-z0-9'\s]/g, ' ').split(/\s+/).filter(Boolean)
+  const counts: Record<string, number> = {}
+  for (let i = 0; i + 2 < words.length; i++) {
+    const key = words.slice(i, i + 3).join(' ')
+    counts[key] = (counts[key] || 0) + 1
+    if (counts[key] >= 3) return true
+  }
+  return false
+}
