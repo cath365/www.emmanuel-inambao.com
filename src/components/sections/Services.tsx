@@ -3,7 +3,7 @@
 import { motion } from 'framer-motion'
 import { 
   Cpu, Code, Smartphone, Globe, Settings, Zap, 
-  Database, Cloud, Shield, Wifi, Monitor, Wrench,
+  Database, Cloud, Shield, Wifi, Monitor, Wrench, Bot,
   CheckCircle2, LucideIcon
 } from 'lucide-react'
 import { useServices } from '@/lib/services'
@@ -23,6 +23,7 @@ const iconMap: Record<string, LucideIcon> = {
   'wifi': Wifi,
   'monitor': Monitor,
   'wrench': Wrench,
+  'bot': Bot,
 }
 
 export default function Services() {

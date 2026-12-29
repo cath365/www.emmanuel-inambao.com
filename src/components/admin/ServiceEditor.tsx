@@ -5,7 +5,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { uploadAdminFile } from '@/lib/admin-upload'
 import { 
   Plus, Edit2, Trash2, Save, X, Settings, CheckCircle2, Upload,
-  Cpu, Code, Smartphone, Globe, Zap, Database, Cloud, Shield, Wifi, Monitor, Wrench
+  Cpu, Code, Smartphone, Globe, Zap, Database, Cloud, Shield, Wifi, Monitor, Wrench, Bot
 } from 'lucide-react'
 import { useServices, Service } from '@/lib/services'
 import Image from 'next/image'
@@ -23,6 +23,7 @@ const iconOptions = [
   { value: 'wifi', label: 'IoT/Wireless', icon: Wifi },
   { value: 'monitor', label: 'Display', icon: Monitor },
   { value: 'wrench', label: 'Maintenance', icon: Wrench },
+  { value: 'bot', label: 'AI Assistant', icon: Bot },
 ]
 
 interface Props {

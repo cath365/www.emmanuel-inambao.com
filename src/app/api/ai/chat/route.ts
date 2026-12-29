@@ -9,6 +9,7 @@ import { createGroqCompletion, type GroqMessage } from '@/lib/groq'
 import { createGatewayCompletion, gatewayCredential } from '@/lib/ai-gateway'
 import { marketRangeSummary, resolveMarketPricing, type MarketPricingConfig } from '@/lib/market-pricing'
 import { holidayFor } from '@/lib/holidays'
+import { defaultServices } from '@/lib/default-services'
 
 export const runtime = 'nodejs'
 
@@ -190,7 +191,7 @@ function compactPortfolioContext(sections: Record<string, unknown>) {
   const projects = Array.isArray(sections.projects) && sections.projects.length > 0
     ? mergeWithCurrentCatalog(sections.projects)
     : defaultProjects
-  const services = Array.isArray(sections.services) ? sections.services : []
+  const services = Array.isArray(sections.services) && sections.services.length > 0 ? sections.services : defaultServices
   const skills = Array.isArray(sections.skills) ? sections.skills : []
   const experiences = Array.isArray(sections.experiences) ? sections.experiences : []
   const certifications = Array.isArray(sections.certifications) ? sections.certifications : []
