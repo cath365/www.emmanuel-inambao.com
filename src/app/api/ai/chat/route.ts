@@ -10,6 +10,7 @@ import { createGatewayCompletion, gatewayCredential } from '@/lib/ai-gateway'
 import { marketRangeSummary, resolveMarketPricing, type MarketPricingConfig } from '@/lib/market-pricing'
 import { holidayFor } from '@/lib/holidays'
 import { defaultServices } from '@/lib/default-services'
+import { recordVisitorQuestion } from '@/lib/visitor-questions'
 
 export const runtime = 'nodejs'
 
@@ -371,9 +372,14 @@ export async function POST(request: NextRequest) {
       return NextResponse.json({ error: 'A user message is required.' }, { status: 400 })
     }
 
-    const entries = await Promise.all(
-      PORTFOLIO_KEYS.map(async key => [key, await readPortfolioSection(key)] as const)
-    )
+    // The question is saved for the owner's weekly report while the portfolio data loads.
+    const [entries] = await Promise.all([
+      Promise.all(PORTFOLIO_KEYS.map(async key => [key, await readPortfolioSection(key)] as const)),
+      recordVisitorQuestion(messages[messages.length - 1].content, {
+        voice,
+        country: request.headers.get('x-vercel-ip-country'),
+      }),
+    ])
     const context = compactPortfolioContext(Object.fromEntries(entries))
 
     const latestUserMessage = messages[messages.length - 1].content

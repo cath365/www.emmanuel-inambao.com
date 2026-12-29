@@ -119,6 +119,11 @@ export async function sendOwnerAlert(text: string) {
   return telegram || whatsapp
 }
 
+/** A message to the owner's Telegram only (the weekly AI report). Never throws. */
+export async function sendOwnerTelegram(text: string) {
+  return sendTelegramText(text)
+}
+
 async function sendTelegramText(text: string) {
   if (!telegramAlertConfigured()) return false
   const raw = process.env.CALLMEBOT_TELEGRAM_USER!.trim()

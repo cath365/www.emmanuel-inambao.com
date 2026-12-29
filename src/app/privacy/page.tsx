@@ -9,7 +9,7 @@ export const metadata: Metadata = pageMetadata({
   path: '/privacy',
 })
 
-const LAST_UPDATED = '7 December 2026'
+const LAST_UPDATED = '29 December 2026'
 
 // The Tailwind typography plugin is not installed, so prose styles are applied
 // explicitly here (same approach as the blog article body).
@@ -77,9 +77,14 @@ export default function PrivacyPage() {
             </li>
             <li>
               <strong className="text-[#10243E] dark:text-white">AI assistant.</strong> If you use
-              the on-site AI assistant, your messages are sent to a server-side AI provider (Groq)
-              to generate a reply. Messages are not used to train models and are not stored beyond
-              what is needed to answer you.
+              the on-site AI assistant, your messages are sent to AI providers (Google Gemini
+              through Vercel AI Gateway, with Groq as a backup) to generate a reply. If you talk to
+              it, your voice recording is sent to Groq to be turned into text and is not kept, and
+              spoken answers are made by Groq; some browsers use their own speech service instead
+              (for example Google&apos;s in Chrome). I do not use your messages to train models. To
+              learn what visitors need, the text of each question is kept for up to 35 days with
+              your country only. Email addresses and phone numbers in it are removed, and it is not linked
+              to your IP address or to you, so please do not type other personal details into the chat.
             </li>
             <li>
               <strong className="text-[#10243E] dark:text-white">Cookies.</strong> Essential cookies
@@ -118,7 +123,8 @@ export default function PrivacyPage() {
               Google Translate, only if you choose a language other than English: the page text is
               sent to Google to be translated.
             </li>
-            <li>Groq (AI assistant and case-study generation)</li>
+            <li>Google Gemini through Vercel AI Gateway (AI assistant)</li>
+            <li>Groq (AI assistant backup, voice to text, spoken answers and case-study generation)</li>
           </ul>
           <p className={P}>
             I do not sell personal data. I do not use your details for advertising. Data is shared
